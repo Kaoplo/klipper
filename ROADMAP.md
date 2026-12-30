@@ -1,0 +1,71 @@
+# Klipper roadmap
+
+Klipper 1.0 focuses on making recording and replay settings easier to control, especially while a game is running. The longer-term ideas below are open for exploration and have no target release.
+
+## Version 1.0
+
+### Priority 1 — Address the codebase analysis findings
+
+Implemented the improvement plan from the [codebase analysis](docs/analysis.md). See the [regression tests and desktop checks](README.md#checks) for verification.
+
+- [x] Preserve microphone and encoder choices when saving settings.
+- [x] Release resources after failed startup so users can retry safely.
+- [x] Keep controls in sync with recording and replay activity.
+- [x] Confirm capture readiness and clip saves before reporting success.
+- [x] Add regression tests to CI and simplify the build configuration.
+
+### Completed
+
+- [x] Update the project documentation.
+- [x] Bundle `obs-ffmpeg-mux` with Klipper so users no longer need to place the helper beside the executable manually.
+- [x] Create a new, uniquely named file each time a recording starts, just as each saved replay gets its own file.
+
+### In testing
+
+- [ ] **Video encoding** — Test encoder selection for H.264, HEVC and AV1, including NVIDIA NVENC on supported hardware.
+
+### Planned
+
+#### Recording and screen capture
+
+- [ ] Let users choose the recording directory and customize filenames using the same template syntax as replay clips.
+- [ ] Use the primary monitor's resolution as the capture size and let users select a lower output resolution to downscale recordings.
+- [ ] Remember the user's PipeWire screen selection between sessions using a desktop portal restore token where supported.
+
+#### Global shortcuts
+
+- [ ] Let users start and stop recording, toggle the replay buffer and save clips while another application has focus.
+
+#### Multitrack audio
+
+- [ ] Let users record microphone and desktop audio on separate tracks for independent editing.
+- [ ] Offer a three-track preset that makes clips easy to watch immediately while preserving separate audio for editing.
+
+| Track | Audio | Purpose |
+| --- | --- | --- |
+| 1 | Desktop and microphone mix | Hear both sources during normal playback |
+| 2 | Desktop only | Edit desktop audio independently |
+| 3 | Microphone only | Edit commentary independently |
+
+## Longer-term ideas
+
+### In-game controls and playback
+
+- Explore an in-game overlay for Klipper.
+- Let users watch a clip immediately after saving it to review what just happened.
+- Investigate whether a Monado overlay could bring Klipper controls into VR.
+
+### Clip management and editing
+
+- Build a clip library for browsing and playing saved replays.
+- Add a built-in video trimmer and explore optional compression to fit Discord upload limits.
+- Support additional output formats, including WebM.
+
+### Audio routing
+
+- Allow individual applications to record to separate audio tracks. For example, a user could put their microphone on track 1, game audio on track 2 and Discord on track 3.
+
+### Platform support
+
+- Evaluate the existing X11 capture fallback and decide what additional support is needed.
+- Assess the work required for full Windows support.

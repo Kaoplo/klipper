@@ -10,11 +10,8 @@
 #include <obs/util/bmem.h>
 #include <obs/util/platform.h>
 
-#include <chrono>
 #include <filesystem>
 #include <iostream>
-#include <thread>
-
 
 namespace klipper {
 namespace {
@@ -23,92 +20,98 @@ std::string generateRecordingPath(const std::string &path_template) {
     // Format only the filename so directory names remain unchanged. The
     // template already includes the extension, so OBS should not append one.
     const std::unique_ptr<char, decltype(&bfree)> filename(
-        os_generate_formatted_filename(nullptr, true, pattern.filename().u8string().c_str()),
-        &bfree);
+        os_generate_formatted_filename(nullptr, true, pattern.filename().u8string().c_str()), &bfree);
     if (!filename || !*filename)
         return {};
 
     const auto path = pattern.parent_path() / std::filesystem::u8path(filename.get());
     auto candidate = path;
     for (unsigned int suffix = 2; std::filesystem::exists(candidate); ++suffix) {
-        candidate = path.parent_path() / std::filesystem::u8path(
-            path.stem().u8string() + " (" + std::to_string(suffix) + ")" + path.extension().u8string());
+        candidate = path.parent_path() /
+                    std::filesystem::u8path(path.stem().u8string() + " (" + std::to_string(suffix) + ")" +
+                                            path.extension().u8string());
     }
     return candidate.u8string();
 }
+} // namespace
+
+RecordingEngine::~RecordingEngine() {
+    shutdown();
 }
 
-    RecordingEngine::~RecordingEngine() {
-        shutdown();
+bool RecordingEngine::initialize(const RecordingConfig &config) {
+    shutdown();
+    config_ = config;
+    try {
+        if (setup())
+            return true;
+    } catch (const std::exception &error) {
+        std::cerr << "Recording setup failed: " << error.what() << '\n';
+    }
+    shutdown();
+    return false;
+}
+
+bool RecordingEngine::setup() {
+
+    if (!context_.initialize(config_)) {
+        return false;
     }
 
-    bool RecordingEngine::initialize(const RecordingConfig &config) {
-        config_ = config;
-
-        if (!context_.initialize(config_)) {
-            return false;
-        }
-
-        capture_source_ = CaptureSource::createScreenCapture(config_.preferred_capture_source_id);
-        if (!capture_source_) {
-            std::cerr << "failed to create capture source\n";
-            return false;
-        }
-        obs_set_output_source(0, capture_source_);
-
-        std::cout << "waiting for screen-share permission dialog...\n";
-        std::this_thread::sleep_for(std::chrono::seconds(config_.capture_permission_wait_sec));
-
-        video_encoder_ = EncoderFactory::createVideoEncoder(config_);
-        if (!video_encoder_) {
-            std::cerr << "failed to create video encoder ('" << config_.video_encoder_id << "')\n";
-        }
-
-        audio_encoder_ = EncoderFactory::createAudioEncoder(config_);
-        if (!audio_encoder_) {
-            std::cerr << "failed to create audio encoder ('" << config_.audio_encoder_id << "')\n";
-        }
-
-        if (!video_encoder_ || !audio_encoder_) {
-            return false;
-        }
-
-        file_output_ = std::make_unique<RecordingOutput>();
-        if (!file_output_->initialize(video_encoder_, audio_encoder_)) {
-            std::cerr << "failed to create output\n";
-            return false;
-        }
-
-        replay_output_ = std::make_unique<ReplayBufferOutput>();
-        if (!replay_output_->initialize(video_encoder_, audio_encoder_, config_.replay_buffer_directory,
-                                        config_.replay_buffer_format, config_.replay_buffer_extension,
-                                        config_.replay_buffer_max_time_sec,
-                                        config_.replay_buffer_max_size_mb)) {
-            std::cerr << "failed to create replay buffer output\n";
-            return false;
-        }
-
-        obs_set_output_source(0, capture_source_);
-
-        if (config_.capture_desktop_audio) {
-            desktop_audio_source_ = AudioCaptureSource::createDesktopAudio(config_.desktop_audio_device_id);
-            if (desktop_audio_source_) {
-                obs_set_output_source(1, desktop_audio_source_);
-            } else {
-                std::cerr << "failed to create desktop audio source\n";
-            }
-        }
-        if (config_.capture_microphone) {
-            mic_source_ = AudioCaptureSource::createMicrophone(config_.desktop_audio_device_id);
-            if (mic_source_) {
-                obs_set_output_source(2, mic_source_);
-            } else {
-                std::cerr << "failed to create mic source\n";
-            }
-        }
-
-        return true;
+    capture_source_ = CaptureSource::createScreenCapture(config_.preferred_capture_source_id);
+    if (!capture_source_) {
+        std::cerr << "failed to create capture source\n";
+        return false;
     }
+    obs_set_output_source(0, capture_source_);
+
+    video_encoder_ = EncoderFactory::createVideoEncoder(config_);
+    if (!video_encoder_) {
+        std::cerr << "failed to create video encoder ('" << config_.video_encoder_id << "')\n";
+    }
+
+    audio_encoder_ = EncoderFactory::createAudioEncoder(config_);
+    if (!audio_encoder_) {
+        std::cerr << "failed to create audio encoder ('" << config_.audio_encoder_id << "')\n";
+    }
+
+    if (!video_encoder_ || !audio_encoder_) {
+        return false;
+    }
+
+    file_output_ = std::make_unique<RecordingOutput>();
+    if (!file_output_->initialize(video_encoder_, audio_encoder_)) {
+        std::cerr << "failed to create output\n";
+        return false;
+    }
+
+    replay_output_ = std::make_unique<ReplayBufferOutput>();
+    if (!replay_output_->initialize(video_encoder_, audio_encoder_, config_.replay_buffer_directory,
+                                    config_.replay_buffer_format, config_.replay_buffer_extension,
+                                    config_.replay_buffer_max_time_sec, config_.replay_buffer_max_size_mb)) {
+        std::cerr << "failed to create replay buffer output\n";
+        return false;
+    }
+
+    if (config_.capture_desktop_audio) {
+        desktop_audio_source_ = AudioCaptureSource::createDesktopAudio(config_.desktop_audio_device_id);
+        if (desktop_audio_source_) {
+            obs_set_output_source(1, desktop_audio_source_);
+        } else {
+            std::cerr << "failed to create desktop audio source\n";
+        }
+    }
+    if (config_.capture_microphone) {
+        mic_source_ = AudioCaptureSource::createMicrophone(config_.microphone_device_id);
+        if (mic_source_) {
+            obs_set_output_source(2, mic_source_);
+        } else {
+            std::cerr << "failed to create mic source\n";
+        }
+    }
+
+    return true;
+}
 
 void RecordingEngine::shutdown() {
     if (!context_.isInitialized())
@@ -120,20 +123,13 @@ void RecordingEngine::shutdown() {
     if (replay_active_) {
         stopReplayBuffer();
     }
-    // TODO: implement this in a cleaner way
-    obs_set_output_source(0, nullptr);
-    obs_set_output_source(1, nullptr);
-    obs_set_output_source(2, nullptr);
-
-    if (file_output_) {
-        file_output_->stop();
-    }
-    if (replay_output_) {
-        replay_output_->stop();
-    }
 
     file_output_.reset();
     replay_output_.reset();
+
+    obs_set_output_source(0, nullptr);
+    obs_set_output_source(1, nullptr);
+    obs_set_output_source(2, nullptr);
 
     if (audio_encoder_) {
         obs_encoder_release(audio_encoder_);
@@ -159,8 +155,31 @@ void RecordingEngine::shutdown() {
     context_.shutdown();
 }
 
+bool RecordingEngine::captureReady() const {
+    return capture_source_ && obs_source_active(capture_source_) && obs_source_get_width(capture_source_) &&
+           obs_source_get_height(capture_source_);
+}
+
+std::optional<int> RecordingEngine::takeRecordingStop() {
+    if (!file_output_)
+        return {};
+    auto result = file_output_->events().takeStop();
+    if (result)
+        recording_ = false;
+    return result;
+}
+
+std::optional<int> RecordingEngine::takeReplayStop() {
+    if (!replay_output_)
+        return {};
+    auto result = replay_output_->events().takeStop();
+    if (result)
+        replay_active_ = false;
+    return result;
+}
+
 bool RecordingEngine::startRecording() {
-    if (!file_output_ || recording_)
+    if (!captureReady() || !file_output_ || recording_)
         return false;
 
     try {
@@ -181,15 +200,15 @@ void RecordingEngine::stopRecording() {
     if (file_output_ && recording_) {
         file_output_->stop();
     }
-        recording_ = false;
+    recording_ = false;
 }
 
 bool RecordingEngine::startReplayBuffer() {
-    if (!replay_output_ || replay_active_)
+    if (!captureReady() || !replay_output_ || replay_active_)
         return false;
 
     replay_active_ = replay_output_->start();
-        return replay_active_;
+    return replay_active_;
 }
 
 void RecordingEngine::stopReplayBuffer() {
@@ -210,4 +229,4 @@ std::string RecordingEngine::lastReplayPath() const {
         return {};
     return replay_output_->lastReplayPath();
 }
-}
+} // namespace klipper

@@ -8,7 +8,7 @@
 
 #include <glib.h>
 
-#include <thread>
+#include <future>
 
 namespace klipper {
 
@@ -16,7 +16,7 @@ class ObsContext {
 public:
     ~ObsContext();
 
-    bool initialize(const RecordingConfig& config);
+    bool initialize(const RecordingConfig &config);
     void shutdown();
 
     bool isInitialized() const { return initialized_; }
@@ -27,10 +27,10 @@ private:
 
     static void log_callback(int log_level, const char *format, va_list args, void *param);
 
+    bool configure(const RecordingConfig &config);
+    bool started_ = false;
     bool initialized_ = false;
     GMainLoop *glib_loop_ = nullptr;
-    std::thread glib_thread_;
+    std::future<void> glib_thread_;
 };
-}
-
-
+} // namespace klipper

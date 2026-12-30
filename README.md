@@ -11,7 +11,7 @@ The current implementation targets Linux, with defaults matching Arch Linux/Cach
 - Run recording and the replay buffer together, sharing one video/audio encoder pair.
 - Capture desktop audio, with optional microphone capture configured in code.
 - Generate a timestamped filename on every recording start, adding numeric suffixes when files already exist.
-- Change FPS and video bitrate through a basic settings dialog.
+- Change the video encoder, FPS and video bitrate through a basic settings dialog.
 
 There is no live preview, streaming UI, global hotkey support, or persistent settings storage yet.
 
@@ -29,7 +29,7 @@ You need:
 | OBS plugins, graphics module, data files, and helpers (`obs-ffmpeg-mux`, `obs-nvenc-test`) | Runtime capture, encoding, and file output |
 | pkg-config and GLib development files | Linux GLib event loop used for portal integration |
 
-Qt 6 is required by the current CMake project, even though its package lookup uses `QUIET`. Dependencies are supplied by the system; the repository does not download or vendor them.
+The Linux regression tests also require Qt 6 Test. Use `-DBUILD_TESTING=OFF` for an application-only build. Dependencies are supplied by the system; the repository does not download or vendor them.
 
 ### Arch Linux / CachyOS
 
@@ -47,14 +47,14 @@ For Wayland capture, use a working PipeWire session and `xdg-desktop-portal` wit
 
 Install equivalent compiler, CMake, Qt 6 Widgets, GLib, libobs development, and native OBS runtime packages through your distribution. A Flatpak OBS installation alone does not provide the host development environment expected by this build.
 
-Check these defaults in [recording_config.h](src/recording_engine/config/recording_config.h) and change them if your distribution installs OBS elsewhere:
+Klipper automatically uses the newer `/usr/lib/obs-modules/core` and `/usr/share/obs/obs-modules/core` layout when the core FFmpeg plugin is present there. Check these defaults in [recording_config.h](src/recording_engine/config/recording_config.h) and change them if your distribution installs OBS elsewhere:
 
 ```cpp
 std::string plugin_bin_dir = "/usr/lib/obs-plugins";
 std::string plugin_data_dir = "/usr/share/obs/obs-plugins";
 ```
 
-The compiler must be able to resolve `<obs/obs.h>`, and CMake must find the `obs` library. For a custom Qt installation, pass `-DCMAKE_PREFIX_PATH=/path/to/Qt/6.x/compiler` when configuring. The build currently locates libobs with `find_library`, so custom OBS installations may also need explicit compiler include paths and `-DOBS_LIB=/absolute/path/to/libobs.so`.
+The compiler must be able to resolve `<obs/obs.h>`, and CMake must find the `obs` library. For a custom Qt installation, pass `-DCMAKE_PREFIX_PATH=/path/to/Qt/6.x/compiler` when configuring. The build currently locates libobs with `find_library`, so custom OBS installations may also need `-DOBS_INCLUDE_DIR=/path/to/include` and `-DOBS_LIB=/absolute/path/to/libobs.so`.
 
 ## Build
 
@@ -80,7 +80,7 @@ Run the executable from its build directory, or use `cmake --install build --pre
 
 ## GitHub Actions builds
 
-The [Build workflow](.github/workflows/build.yml) compiles a Linux x86_64 Release build on pushes to `main` and pull requests targeting `main`. It uses an Arch Linux container to match the current development dependencies and OBS plugin paths. New commits cancel older runs for the same branch or pull request.
+The [Build workflow](.github/workflows/build.yml) compiles a Linux x86_64 Release build on pushes and pull requests. It uses an Arch Linux container to match the current development dependencies and OBS plugin paths. New commits cancel older runs for the same branch or pull request.
 
 Successful runs upload `klipper-linux-x86_64.tar.gz`, retained for 14 days. Download it from the run's **Artifacts** section in GitHub Actions, then extract and run it:
 
@@ -92,7 +92,7 @@ cd klipper-linux-x86_64/bin
 
 The archive includes the application executable, the `obs-ffmpeg-mux` and `obs-nvenc-test` helpers, artwork, this README, and a `build-packages.txt` inventory of the build environment. The tar archive preserves executable permissions.
 
-This is a dynamically linked development build for an up-to-date Arch Linux/CachyOS system. Install the runtime packages (`qt6-base`, `glib2`, and `obs-studio`) and configure capture services as described above; shared libraries and OBS plugins are not bundled. Other distributions may have incompatible library versions. The container uses rolling Arch packages, with the exact versions recorded in each artifact. CI verifies compilation and packaging; it does not run graphical recording tests or publish GitHub Releases.
+This is a dynamically linked development build for an up-to-date Arch Linux/CachyOS system. Install the runtime packages (`qt6-base`, `glib2`, and `obs-studio`) and configure capture services as described above; shared libraries and OBS plugins are not bundled. Other distributions may have incompatible library versions. The container uses rolling Arch packages, with the exact versions recorded in each artifact. CI verifies compilation, offscreen regression tests and packaging; it does not run graphical recording tests or publish GitHub Releases.
 
 ## Run
 
@@ -105,7 +105,7 @@ cd build
 
 Running from `build/` also makes the current relative icon path, `../assets/512.png`, resolve correctly. For the release build, use `build-release/` instead. Keep the terminal open to see OBS initialization and error logs.
 
-1. Approve the screen-sharing portal dialog and select a screen or window when prompted. The GUI can report “Ready” before permission has been granted.
+1. Approve the screen-sharing portal dialog and select a screen or window when prompted. The start controls wait for an active source with nonzero dimensions. If sharing is denied or remains pending, use **Retry Capture**.
 2. Click **Start Recording** to record to a file, then **Stop Recording** to finish it.
 3. Click **Start Replay Buffer**, allow footage to accumulate, then **Save Clip** to write recent footage to disk.
 4. Stop the replay buffer when finished. Recording and buffering can run simultaneously.
@@ -138,13 +138,13 @@ The GUI uses your system's configured Videos directory (typically `~/Videos` on 
 
 Recording filenames use OBS date/time placeholders, for example `Rekording-2026-09-08 14-30-00.mp4`. Existing names receive a suffix such as ` (2)` before the extension. The recording template includes its extension; the replay template has a separate extension setting.
 
-The GUI creates the replay directory automatically. If you configure a custom recording directory, create it yourself before recording. Most options currently require editing `RecordingConfig` and rebuilding. The GUI fills the base capture dimensions from Qt's primary screen size.
+The GUI creates both output directories automatically. Most options currently require editing `RecordingConfig` and rebuilding. The GUI fills the base capture dimensions from Qt's primary screen size.
 
-### Settings limitations
+### Applying settings
 
-The settings dialog applies FPS and video bitrate by shutting down and reinitializing the engine. Stop both outputs before saving settings; state synchronization during reinitialization is unfinished. Settings last only for the current application session.
+Stop both outputs before opening settings. The dialog offers the video encoders registered by OBS, FPS and video bitrate. Resolution is read-only. Saving preserves the microphone setting and restarts the engine on the worker thread. If initialization fails, Klipper tries the previous configuration. You may need to approve screen sharing again. Settings last for the current session.
 
-The resolution selector is currently a placeholder. Saving settings also enables microphone capture because of temporary testing code in `settings_window.cpp`. The engine currently passes the desktop audio device ID to microphone creation, so selecting a separate microphone device through the config is not wired correctly yet.
+The status area reports unavailable audio sources and whether microphone capture is enabled. Audio device choices still come from `RecordingConfig`.
 
 ## Troubleshooting
 
@@ -202,7 +202,7 @@ When using the engine without the GUI, set nonzero base capture dimensions and c
 
 ### Version and build information
 
-The application starts at version `0.1.0`, declared by `project(... VERSION ...)` in `CMakeLists.txt`. Update that value intentionally for a release and tag the corresponding commit, for example `v0.1.0`.
+The application version comes from `project(... VERSION ...)` in `CMakeLists.txt`. Update that value intentionally for a release and tag the corresponding commit, for example `v0.1.0`.
 
 The window title and startup logs show the version, build number, and abbreviated commit hash. Open **About** for the full commit hash and working-tree state, or use **Copy build information** when reporting an issue.
 
@@ -214,19 +214,27 @@ CI trusts its checkout directory explicitly for Git calls inside the build conta
 
 ### Checks
 
-There is no automated test suite or CTest setup yet. Build changes locally and use a graphical session for a manual smoke check:
+Run the Linux regression suite after building:
 
-1. Start and stop two recordings; confirm distinct files and playable video/audio.
-2. Start the replay buffer, save a clip, and verify the resulting file after writing completes.
-3. Record while the replay buffer runs and confirm both outputs work.
-4. Stop both outputs, change FPS or bitrate, and verify recording after reinitialization.
-5. Close the application and check the console for shutdown errors.
+```bash
+ctest --test-dir build --output-on-failure
+```
 
-Replay saving is asynchronous in OBS; the UI currently reads the last replay path immediately after requesting a save, so its status text may show an empty or previous path. Check the output directory for completion.
+The tests use Qt's offscreen platform, simulated devices and real libobs signal and procedure handlers. They exercise configuration, cleanup after partial startup, retries, concurrent output controls and asynchronous clip saves. Use a graphical session to check the actual media:
+
+1. Deny screen sharing, check the start controls stay disabled, then retry and approve.
+2. Start and stop two recordings; confirm distinct files and playable video/audio.
+3. Start the replay buffer, save a clip, and verify the resulting file after writing completes.
+4. Record while the replay buffer runs and confirm both outputs work.
+5. Stop both outputs, change FPS or bitrate, and verify recording after reinitialization.
+6. With microphone capture disabled, change only bitrate and verify the resulting clip contains no microphone audio.
+7. Test a failed write in a temporary output directory, then close during recording and check the console for shutdown errors.
+
+Klipper allows one outstanding clip save. It shows the path after OBS signals completion and the file exists. If confirmation takes longer than 30 seconds, check the replay directory. Further saves wait for confirmation or a buffer restart.
 
 For development, open the root CMake project in your IDE or use `build/compile_commands.json` with clangd. A `.clang-tidy` configuration is provided, but static analysis is not automatically run by CMake. Keep changes focused, describe how they were validated, and include relevant console logs and environment details when reporting capture or encoding failures.
 
-Windows support needs further work before build instructions can be provided: current branches include a misspelled capture variable, a missing semicolon in audio capture, and platform-specific path handling to resolve. Hardware encoder modules may be loaded, but the default configuration and settings UI use x264.
+Windows support needs further work before build instructions can be provided: current branches include a misspelled capture variable, a missing semicolon in audio capture, and platform-specific path handling to resolve. Hardware encoder modules may be loaded, but the default encoder is x264.
 
 ## License
 

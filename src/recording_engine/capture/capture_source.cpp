@@ -23,8 +23,12 @@ obs_source_t *CaptureSource::createScreenCapture(const std::string &preferred_id
 #endif
     for (auto &id : candidates) {
         obs_source_t *source = obs_source_create(id.c_str(), "ScreenCapture", nullptr, nullptr);
-        if (source)
+        if (!source)
+            continue;
+        // libobs can return a placeholder for an unregistered source.
+        if (obs_source_get_output_flags(source) & OBS_SOURCE_VIDEO)
             return source;
+        obs_source_release(source);
     }
     return nullptr;
 }

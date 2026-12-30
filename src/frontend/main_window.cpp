@@ -26,9 +26,7 @@
 
 namespace klipper {
 
-MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
-{
-    // temporary code
+MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     const QScreen *screen = QGuiApplication::primaryScreen();
     const QSize pixelSize = screen->size();
     current_config_.base_height = pixelSize.height();
@@ -50,79 +48,80 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
     worker_->moveToThread(&worker_thread_);
     connect(&worker_thread_, &QThread::finished, worker_, &QObject::deleteLater);
 
-    connect(worker_, &EngineWorker::initialized, this, &MainWindow::onInitialized);
-    connect(worker_, &EngineWorker::recordingStateChanged, this, &MainWindow::onRecordingStateChanged);
-    connect(worker_, &EngineWorker::replayBufferStateChanged, this,
-            &MainWindow::onReplayBufferStateChanged);
-    connect(worker_, &EngineWorker::replaySaved, this, &MainWindow::onReplaySaved);
-    connect(worker_, &EngineWorker::errorOccurred, this, &MainWindow::onErrorOccurred);
-
+    connect(worker_, &EngineWorker::configured, this, [this](RecordingConfig config, QStringList ids) {
+        current_config_ = config;
+        encoders_ = ids;
+    });
+    connect(worker_, &EngineWorker::stateChanged, this, [this](EngineState state) {
+        state_ = state;
+        render();
+    });
+    connect(worker_, &EngineWorker::commandFinished, this, [this] {
+        pending_ = false;
+        render();
+    });
     worker_thread_.start();
-
-    status_label_->setText("Initializing recording engine (watch for the "
-                            "screen-share permission dialog)...");
-    QMetaObject::invokeMethod(worker_, "initializeEngine", Qt::QueuedConnection, current_config_);
-
+    initialize(current_config_);
     setupShortcuts();
 }
 
-MainWindow::~MainWindow()
-{
-    // TODO: shutdown runs twice for some reason, fix later
-    QMetaObject::invokeMethod(worker_, "shutdownEngine",Qt::BlockingQueuedConnection);
+MainWindow::~MainWindow() {
+    QMetaObject::invokeMethod(worker_, &EngineWorker::shutdownEngine, Qt::BlockingQueuedConnection);
     worker_thread_.quit();
     worker_thread_.wait();
 }
 
-void MainWindow::setupUi()
-{
+void MainWindow::initialize(const RecordingConfig &config) {
+    pending_ = true;
+    render();
+    status_label_->setText("Initializing capture. Watch for the screen sharing dialog.");
+    QMetaObject::invokeMethod(
+        worker_, [worker = worker_, config] { worker->initializeEngine(config); }, Qt::QueuedConnection);
+}
+
+void MainWindow::send(Command command) {
+    if (pending_)
+        return;
+    pending_ = true;
+    render();
+    QMetaObject::invokeMethod(
+        worker_, [worker = worker_, command] { worker->execute(command); }, Qt::QueuedConnection);
+}
+
+void MainWindow::setupUi() {
     auto *central = new QWidget(this);
     auto *layout = new QVBoxLayout(central);
 
     status_label_ = new QLabel("Starting up...", central);
+    status_label_->setTextFormat(Qt::PlainText);
     layout->addWidget(status_label_);
 
     record_button_ = new QPushButton("Start Recording", central);
-    record_button_->setEnabled(false);
-    connect(record_button_, &QPushButton::clicked, this, [this]() {
-        const char *slot = record_button_->text() == "Start Recording" ? "startRecording" : "stopRecording";
-        QMetaObject::invokeMethod(worker_, slot, Qt::QueuedConnection);
-    });
-    layout->addWidget(record_button_);
-
-    replay_button_ = new QPushButton("Start Replay Buffer", central);
-    replay_button_->setEnabled(false);
-    connect(replay_button_, &QPushButton::clicked, this, [this]() {
-        const char *slot =
-            replay_button_->text() == "Start Replay Buffer" ? "startReplayBuffer" : "stopReplayBuffer";
-        QMetaObject::invokeMethod(worker_, slot, Qt::QueuedConnection);
-    });
-    layout->addWidget(replay_button_);
-
+    replay_button_ = new QPushButton(central);
     save_clip_button_ = new QPushButton("Save Clip", central);
-    save_clip_button_->setEnabled(false);
-    connect(save_clip_button_, &QPushButton::clicked, this, [this]() {
-        QMetaObject::invokeMethod(worker_, "saveReplay", Qt::QueuedConnection);
-    });
+    open_settings_ = new QPushButton(central);
+    layout->addWidget(record_button_);
+    layout->addWidget(replay_button_);
     layout->addWidget(save_clip_button_);
-
-    open_settings_ = new QPushButton("Open Settings", central);
-    connect(open_settings_, &QPushButton::clicked, this, [this]() {
-        auto *settings_popup = new SettingsPopup(current_config_, this);
-        connect(settings_popup, &SettingsPopup::configSaved, this, [this](const RecordingConfig& newConfig) {
-            current_config_ = newConfig;
-            // TODO: shutdown engine first then restart, also stop recording/replay buffer, or don't let the user save.
-            QMetaObject::invokeMethod(worker_, "shutdownEngine",Qt::BlockingQueuedConnection);
-            QMetaObject::invokeMethod(worker_, "initializeEngine", Qt::QueuedConnection, current_config_);
-        });
-        settings_popup->exec();
+    connect(record_button_, &QPushButton::clicked, this,
+            [this] { send(state_.recording ? Command::StopRecording : Command::StartRecording); });
+    connect(replay_button_, &QPushButton::clicked, this,
+            [this] { send(state_.replay ? Command::StopReplay : Command::StartReplay); });
+    connect(save_clip_button_, &QPushButton::clicked, this, [this] { send(Command::Save); });
+    connect(open_settings_, &QPushButton::clicked, this, [this] {
+        if (!state_.initialized || !state_.ready) {
+            initialize(current_config_);
+            return;
+        }
+        SettingsPopup dialog(current_config_, encoders_, this);
+        connect(&dialog, &SettingsPopup::configSaved, this, &MainWindow::initialize);
+        dialog.exec();
     });
     layout->addWidget(open_settings_);
 
     auto *about_button = new QPushButton("About", central);
     connect(about_button, &QPushButton::clicked, this, &MainWindow::showAbout);
     layout->addWidget(about_button);
-
 
     QIcon appIcon("../assets/512.png");
     setWindowIcon(appIcon);
@@ -131,8 +130,7 @@ void MainWindow::setupUi()
     setWindowTitle(QString::fromUtf8(build::summary));
 }
 
-void MainWindow::showAbout()
-{
+void MainWindow::showAbout() {
     QDialog dialog(this);
     dialog.setWindowTitle("About klipper");
     auto *layout = new QVBoxLayout(&dialog);
@@ -143,16 +141,14 @@ void MainWindow::showAbout()
 
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, &dialog);
     auto *copy = buttons->addButton("Copy build information", QDialogButtonBox::ActionRole);
-    connect(copy, &QPushButton::clicked, &dialog, [details]() {
-        QGuiApplication::clipboard()->setText(details);
-    });
+    connect(copy, &QPushButton::clicked, &dialog,
+            [details]() { QGuiApplication::clipboard()->setText(details); });
     connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
     layout->addWidget(buttons);
     dialog.exec();
 }
 
-void MainWindow::setupShortcuts()
-{
+void MainWindow::setupShortcuts() {
     // In-app only - fire while THIS window has focus. Not useful for
     // "hotkey while a fullscreen game has focus"; that needs the
     // GlobalShortcuts xdg-desktop-portal instead (see README).
@@ -166,37 +162,38 @@ void MainWindow::setupShortcuts()
     connect(clip_shortcut, &QShortcut::activated, save_clip_button_, &QPushButton::click);
 }
 
-void MainWindow::onInitialized(bool success)
-{
-    if (success) {
-        status_label_->setText("Ready.");
-        record_button_->setEnabled(true);
-        replay_button_->setEnabled(true);
-    } else {
-        status_label_->setText("Failed to initialize - check the console.");
+void MainWindow::render() {
+    record_button_->setText(state_.stoppingRecording ? "Stopping recording..."
+                            : state_.recording       ? "Stop Recording"
+                                                     : "Start Recording");
+    replay_button_->setText(state_.stoppingReplay ? "Stopping replay..."
+                            : state_.replay       ? "Stop Replay Buffer"
+                                                  : "Start Replay Buffer");
+    save_clip_button_->setText(state_.saving ? "Saving..." : "Save Clip");
+    open_settings_->setText(state_.ready ? "Open Settings" : "Retry Capture");
+    record_button_->setEnabled(!pending_ && !state_.stoppingRecording && (state_.recording || state_.ready));
+    replay_button_->setEnabled(!pending_ && !state_.stoppingReplay && !state_.saving &&
+                               (state_.replay || state_.ready));
+    save_clip_button_->setEnabled(!pending_ && state_.replay && !state_.saveTimedOut &&
+                                  !state_.stoppingReplay && !state_.saving);
+    open_settings_->setEnabled(!pending_ && !state_.busy());
+
+    QStringList lines;
+    if (state_.initialized) {
+        if (!state_.ready)
+            lines << "Waiting for screen capture. Approve sharing or retry.";
+        else if (!state_.busy())
+            lines << "Ready.";
+        if (state_.recording)
+            lines << (state_.stoppingRecording ? "Finishing recording..." : "Recording");
+        if (state_.replay)
+            lines << (state_.stoppingReplay ? "Stopping replay..." : "Replay buffer running");
+        lines << state_.audio;
     }
+    if (state_.saveTimedOut)
+        lines << "Save unconfirmed. Check the replay directory or restart the buffer.";
+    if (!state_.message.isEmpty())
+        lines << state_.message;
+    status_label_->setText(lines.join('\n'));
 }
-
-void MainWindow::onRecordingStateChanged(bool active)
-{
-    record_button_->setText(active ? "Stop Recording" : "Start Recording");
-    status_label_->setText(active ? "Recording..." : "Ready.");
-}
-
-void MainWindow::onReplayBufferStateChanged(bool active)
-{
-    replay_button_->setText(active ? "Stop Replay Buffer" : "Start Replay Buffer");
-    save_clip_button_->setEnabled(active);
-}
-
-void MainWindow::onReplaySaved(const QString &path)
-{
-    status_label_->setText("Saved clip: " + path);
-}
-
-void MainWindow::onErrorOccurred(const QString &message)
-{
-    status_label_->setText(message);
-}
-
 } // namespace klipper

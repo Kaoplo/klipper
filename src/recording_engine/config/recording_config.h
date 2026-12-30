@@ -32,27 +32,16 @@ struct RecordingConfig {
     std::string microphone_device_id = "default";
 
     // ENCODING
-    // for now we only use "obs_x264"
     std::string video_encoder_id = "obs_x264";
     int video_bitrate_kbps = 10000;
     std::string audio_encoder_id = "ffmpeg_aac";
     int audio_bitrate_kbps = 128;
 
     // CAPTURE
-    // for now only pipewire is supported
 #if defined(_WIN32)
     std::string preferred_capture_source_id = "monitor_capture";
 #else
     std::string preferred_capture_source_id = "pipewire-screen-capture-source";
-#endif
-
-    // How long to wait before starting capture
-#if defined(_WIN32)
-    int capture_permission_wait_sec = 0;
-#else
-    // TODO: in the future wait for the user to approve, not x amount of seconds
-    // no need to wait, the user probably won't start recording until the popup is approved
-    int capture_permission_wait_sec = 0;
 #endif
 
     // OUTPUT

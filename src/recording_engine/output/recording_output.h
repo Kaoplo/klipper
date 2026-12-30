@@ -4,7 +4,7 @@
 
 #pragma once
 
-#include <obs/obs.h>
+#include "output_events.h"
 
 #include <string>
 
@@ -18,8 +18,10 @@ public:
     bool start(const std::string &output_path);
     void stop();
 
-private:
-    obs_output_t *output_ = nullptr;
+    OutputEvents &events() { return events_; }
 
+private:
+    OutputEvents events_;
+    obs_output_t *output_ = nullptr;
 };
-}
+} // namespace klipper

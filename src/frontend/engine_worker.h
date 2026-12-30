@@ -1,40 +1,50 @@
-//
-// Created by kaoplo on 8/12/26.
-//
-
 #pragma once
 
 #include "recording_engine/recording_engine.h"
-
+#include <QElapsedTimer>
 #include <QObject>
-#include <QString>
+#include <QStringList>
+#include <QTimer>
 
 namespace klipper {
+enum class Command { StartRecording, StopRecording, StartReplay, StopReplay, Save };
+
+struct EngineState {
+    bool initialized = false;
+    bool ready = false;
+    bool recording = false;
+    bool replay = false;
+    bool stoppingRecording = false;
+    bool stoppingReplay = false;
+    bool saving = false;
+    bool saveTimedOut = false;
+    QString audio;
+    QString message;
+    bool busy() const { return recording || replay || stoppingRecording || stoppingReplay || saving; }
+};
+
 class EngineWorker : public QObject {
     Q_OBJECT
-
 public:
     explicit EngineWorker(QObject *parent = nullptr);
-    ~EngineWorker() override;
-
-public slots:
-    void initializeEngine(const RecordingConfig&);
-    void startRecording();
-    void stopRecording();
-    void startReplayBuffer();
-    void stopReplayBuffer();
-    void saveReplay();
+    void initializeEngine(const RecordingConfig &config);
+    void execute(Command command);
     void shutdownEngine();
 
 signals:
-    void initialized(bool success);
-    void recordingStateChanged(bool active);
-    void replayBufferStateChanged(bool active);
-    void replaySaved(const QString& path);
-    void errorOccurred(const QString& message);
+    void configured(RecordingConfig config, QStringList encoders);
+    void stateChanged(EngineState state);
+    void commandFinished();
 
 private:
+    void poll();
+    void finish();
     RecordingEngine engine_;
     RecordingConfig current_config_;
+    EngineState state_;
+    QTimer *timer_;
+    QElapsedTimer saveTimer_;
 };
 } // namespace klipper
+Q_DECLARE_METATYPE(klipper::EngineState)
+Q_DECLARE_METATYPE(klipper::RecordingConfig)
