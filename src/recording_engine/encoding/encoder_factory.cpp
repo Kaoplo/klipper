@@ -46,12 +46,7 @@ std::vector<EncoderFactory::Encoder> EncoderFactory::enumerate_encoders() {
     std::vector<Encoder> output;
 
     while (obs_enum_encoder_types(index++, &id)) {
-        Encoder encoder{
-            .id = id,
-            .codec = obs_get_encoder_codec(id),
-            .type = obs_get_encoder_type(id),
-        };
-        output.push_back(encoder);
+        output.push_back({id, obs_get_encoder_codec(id), obs_get_encoder_type(id)});
     }
     return output;
 }

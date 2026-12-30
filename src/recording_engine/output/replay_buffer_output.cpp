@@ -6,17 +6,18 @@
 
 #include <iostream>
 
-#include "recording_engine/capture/capture_source.h"
-
 namespace klipper {
 
 ReplayBufferOutput::~ReplayBufferOutput() {
     if (output_) {
+        events_.disconnect();
         obs_output_release(output_);
     }
 }
 
-bool ReplayBufferOutput::initialize(obs_encoder_t *video_encoder, obs_encoder_t *audio_encoder, const std::string &directory, const std::string &format, const std::string &extension, int max_time_sec, int max_size_mb) {
+bool ReplayBufferOutput::initialize(obs_encoder_t *video_encoder, obs_encoder_t *audio_encoder,
+                                    const std::string &directory, const std::string &format,
+                                    const std::string &extension, int max_time_sec, int max_size_mb) {
     output_ = obs_output_create("replay_buffer", "ReplayBuffer", nullptr, nullptr);
     if (!output_)
         return false;
@@ -30,19 +31,19 @@ bool ReplayBufferOutput::initialize(obs_encoder_t *video_encoder, obs_encoder_t 
     obs_output_update(output_, settings);
     obs_data_release(settings);
 
+    events_.connect(output_, true);
     obs_output_set_video_encoder(output_, video_encoder);
     obs_output_set_audio_encoder(output_, audio_encoder, 0);
 
     return true;
 }
 
-bool ReplayBufferOutput::start() const {
+bool ReplayBufferOutput::start() {
     if (!output_)
         return false;
 
-    if (!obs_output_start(output_)) {
-        std::cerr << "failed to start replay buffer: "
-                    << obs_output_get_last_error(output_) << std::endl;
+    if (!events_.start(output_)) {
+        std::cerr << "failed to start replay buffer: " << obs_output_get_last_error(output_) << std::endl;
         return false;
     }
     return true;
@@ -76,4 +77,4 @@ std::string ReplayBufferOutput::lastReplayPath() const {
     calldata_free(&cd);
     return result;
 }
-} // klipper
+} // namespace klipper

@@ -14,7 +14,7 @@
 
 namespace klipper {
 
-    // The single entry point a frontend (or, for now, main.cpp) should
+// The single entry point a frontend (or, for now, main.cpp) should
 // need. Everything else under recording_engine/ is an implementation
 // detail this class wires together.
 //
@@ -45,8 +45,7 @@ class RecordingEngine {
 public:
     ~RecordingEngine();
 
-    // Boot libobs, load plugins, create the capture source and waits for the screenshare permission dialog
-    // if any steps fail return false
+    // Capture permission and source dimensions may still be pending on success.
     bool initialize(const RecordingConfig &config);
 
     // Releases everything and shuts libobs down.
@@ -56,7 +55,7 @@ public:
     // ---- file recording ----
     bool startRecording();
     void stopRecording();
-    [[nodiscard]] bool isRecording() const {return recording_;};
+    [[nodiscard]] bool isRecording() const { return recording_; };
 
     // ---- replay buffer ----
     // independent of recording
@@ -68,7 +67,15 @@ public:
     [[nodiscard]] bool saveReplay() const;
     [[nodiscard]] std::string lastReplayPath() const;
 
+    bool captureReady() const;
+    bool desktopAvailable() const { return desktop_audio_source_ != nullptr; }
+    bool microphoneAvailable() const { return mic_source_ != nullptr; }
+    std::optional<int> takeRecordingStop();
+    std::optional<int> takeReplayStop();
+    bool takeSaved() { return replay_output_ && replay_output_->events().takeSaved(); }
+
 private:
+    bool setup();
     RecordingConfig config_;
     ObsContext context_;
 
@@ -85,4 +92,4 @@ private:
     bool recording_ = false;
     bool replay_active_ = false;
 };
-}
+} // namespace klipper

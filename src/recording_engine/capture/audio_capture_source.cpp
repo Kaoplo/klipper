@@ -13,6 +13,10 @@ obs_source_t *createAudioSource(const char *source_id, const char *name,
     obs_data_set_string(settings, "device_id", device_id.c_str());
     obs_source_t *source = obs_source_create(source_id, name, settings, nullptr);
     obs_data_release(settings);
+    if (source && !(obs_source_get_output_flags(source) & OBS_SOURCE_AUDIO)) {
+        obs_source_release(source);
+        return nullptr;
+    }
     return source;
 }
 } // namespace

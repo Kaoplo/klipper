@@ -47,6 +47,9 @@ jobs:
       - name: Compile
         run: cmake --build build --parallel 2
 
+      - name: Run regression tests
+        run: ctest --test-dir build --output-on-failure
+
       - name: Package application
         run: |
           cmake --install build --prefix "$PWD/build/artifact/klipper-linux-x86_64"

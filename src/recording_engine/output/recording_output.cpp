@@ -10,6 +10,7 @@ namespace klipper {
 
 RecordingOutput::~RecordingOutput() {
     if (output_) {
+        events_.disconnect();
         obs_output_release(output_);
     }
 }
@@ -19,6 +20,7 @@ bool RecordingOutput::initialize(obs_encoder_t *video_encoder, obs_encoder_t *au
     if (!output_)
         return false;
 
+    events_.connect(output_);
     obs_output_set_video_encoder(output_, video_encoder);
     obs_output_set_audio_encoder(output_, audio_encoder, 0);
 
@@ -34,9 +36,8 @@ bool RecordingOutput::start(const std::string &output_path) {
     obs_output_update(output_, settings);
     obs_data_release(settings);
 
-    if (!obs_output_start(output_)) {
-        std::cerr << "failed to start recording: "
-                    << obs_output_get_last_error(output_) << std::endl;
+    if (!events_.start(output_)) {
+        std::cerr << "failed to start recording: " << obs_output_get_last_error(output_) << std::endl;
         return false;
     }
     return true;
@@ -47,4 +48,4 @@ void RecordingOutput::stop() {
         obs_output_stop(output_);
     }
 }
-}
+} // namespace klipper

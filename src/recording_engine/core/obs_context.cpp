@@ -8,61 +8,51 @@
 #include <obs/obs.h>
 
 #include <cstdio>
-#include <cstring>
+#include <filesystem>
 #include <iostream>
 #include <vector>
-
 
 namespace klipper {
 namespace {
 #if defined(_WIN32)
-    const std::vector<std::string> kWantedModules = {
-        "win-capture",
-        "win-wasapi",
-        "obs-x264",
-        "obs-ffmpeg",
-        "obs-nvenc",
-        "obs-qsv11"
-    };
+const std::vector<std::string> kWantedModules = {"win-capture", "win-wasapi", "obs-x264",
+                                                 "obs-ffmpeg",  "obs-nvenc",  "obs-qsv11"};
 #else
-    const std::vector<std::string> kWantedModules = {
-        "linux-capture",
-        "linux-pipewire",
-        "linux-pulseaudio",
-        "obs-x264",
-        "obs-ffmpeg",
-        "obs-nvenc",
-    };
+const std::vector<std::string> kWantedModules = {
+    "linux-capture", "linux-pipewire", "linux-pulseaudio", "obs-x264", "obs-ffmpeg", "obs-nvenc",
+};
 #endif
-}
+} // namespace
 
 ObsContext::~ObsContext() {
-    if (initialized_) {
-        shutdown();
-    }
+    shutdown();
 }
 #if !defined(_WIN32)
-void ObsContext::startGlibMainLoop()
-{
+void ObsContext::startGlibMainLoop() {
     GMainContext *ctx = g_main_context_default();
     glib_loop_ = g_main_loop_new(ctx, FALSE);
-    glib_thread_ = std::thread([this]() {
-        g_main_loop_run(glib_loop_);
-    });
+    glib_thread_ = std::async(std::launch::async, [this]() { g_main_loop_run(glib_loop_); });
 }
 
 void ObsContext::stopGlibMainLoop() {
     if (glib_loop_) {
-        g_main_loop_quit(glib_loop_);
-        if (glib_thread_.joinable())
-            glib_thread_.join();
+        if (glib_thread_.valid()) {
+            // A reset failure can precede entry into run(), so the first
+            // quit may be lost. Retry without spinning until the loop exits.
+            do {
+                g_main_loop_quit(glib_loop_);
+            } while (glib_thread_.wait_for(std::chrono::milliseconds(10)) != std::future_status::ready);
+            glib_thread_.get();
+        }
         g_main_loop_unref(glib_loop_);
         glib_loop_ = nullptr;
     }
 }
 #else
-void ObsContext::startGlibMainLoop() {}
-void ObsContext::stopGlibMainLoop() {}
+void ObsContext::startGlibMainLoop() {
+}
+void ObsContext::stopGlibMainLoop() {
+}
 #endif
 
 void ObsContext::log_callback(int log_level, const char *format, va_list args, void *param) {
@@ -74,13 +64,28 @@ void ObsContext::log_callback(int log_level, const char *format, va_list args, v
 }
 
 bool ObsContext::initialize(const RecordingConfig &config) {
-    base_set_log_handler(log_callback, this);
+    shutdown();
+    base_set_log_handler(log_callback, nullptr);
 
     if (!obs_startup("en_US", nullptr, nullptr)) {
         std::cerr << "failed to initialize obs core\n";
         return false;
     }
 
+    started_ = true;
+    try {
+        if (configure(config)) {
+            initialized_ = true;
+            return true;
+        }
+    } catch (const std::exception &error) {
+        std::cerr << "OBS configuration failed: " << error.what() << '\n';
+    }
+    shutdown();
+    return false;
+}
+
+bool ObsContext::configure(const RecordingConfig &config) {
     startGlibMainLoop();
 
     // obs_reset_video/audio MUST happen before modules load
@@ -94,7 +99,8 @@ bool ObsContext::initialize(const RecordingConfig &config) {
     ovi.output_width = config.output_width;
     ovi.output_height = config.output_height;
     ovi.output_format = VIDEO_FORMAT_NV12;
-    ovi.adapter = 0; // for now we use the first adapter for transcoding. could implement changing this in the future
+    ovi.adapter =
+        0; // for now we use the first adapter for transcoding. could implement changing this in the future
     ovi.gpu_conversion = true;
 
     if (obs_reset_video(&ovi) != OBS_VIDEO_SUCCESS) {
@@ -111,20 +117,26 @@ bool ObsContext::initialize(const RecordingConfig &config) {
         return false;
     }
 
-    ModuleLoader::load(config.plugin_bin_dir, config.plugin_data_dir, kWantedModules);
+    auto bin = config.plugin_bin_dir;
+    auto data = config.plugin_data_dir;
+    if (bin == "/usr/lib/obs-plugins" && data == "/usr/share/obs/obs-plugins" &&
+        std::filesystem::exists("/usr/lib/obs-modules/core/obs-ffmpeg.so")) {
+        bin = "/usr/lib/obs-modules/core";
+        data = "/usr/share/obs/obs-modules/core";
+    }
+    ModuleLoader::load(bin, data, kWantedModules);
     obs_post_load_modules();
     ModuleLoader::printRegisteredTypes();
 
-    initialized_ = true;
     return true;
 }
 
 void ObsContext::shutdown() {
-    if (!initialized_)
+    if (!started_)
         return;
     stopGlibMainLoop();
     obs_shutdown();
+    started_ = false;
     initialized_ = false;
 }
-}
-
+} // namespace klipper

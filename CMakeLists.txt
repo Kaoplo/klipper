@@ -1,9 +1,11 @@
 cmake_minimum_required(VERSION 3.19)
-project(klipper VERSION 0.1.3 LANGUAGES CXX)
+project(klipper VERSION 0.2.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+include(CTest)
 
 set(KLIPPER_BUILD_NUMBER "local" CACHE STRING "CI run number and attempt, or local")
 option(KLIPPER_REQUIRE_GIT_METADATA "Fail the build if Git metadata cannot be read" OFF)
@@ -30,9 +32,10 @@ if(NOT WIN32)
     pkg_check_modules(GLIB REQUIRED glib-2.0)
 endif()
 
-find_package(Qt6 QUIET COMPONENTS Widgets)
+find_package(Qt6 REQUIRED COMPONENTS Widgets)
 
 
+find_path(OBS_INCLUDE_DIR obs/obs.h REQUIRED)
 find_library(OBS_LIB obs REQUIRED)
 
 find_program(OBS_FFMPEG_MUX_EXECUTABLE
@@ -61,10 +64,9 @@ endif()
 
 add_library(recording_engine STATIC
         src/recording_engine/core/obs_context.cpp
-        src/recording_engine/core/module_loader.cpp
-        src/recording_engine/core/module_loader.cpp
+        src/recording_engine/core/obs_context.h
+        src/recording_engine/output/output_events.h
         src/recording_engine/core/module_loader.h
-        src/recording_engine/core/module_loader.cpp
         src/recording_engine/core/module_loader.cpp
         src/recording_engine/config/recording_config.h
         src/recording_engine/capture/capture_source.cpp
@@ -82,6 +84,7 @@ add_library(recording_engine STATIC
 )
 
 target_include_directories(recording_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_include_directories(recording_engine SYSTEM PUBLIC ${OBS_INCLUDE_DIR})
 target_link_libraries(recording_engine PUBLIC ${OBS_LIB})
 
 if(NOT WIN32)
@@ -98,41 +101,41 @@ add_executable(klipper-gui
         src/frontend/settings_window.cpp
         src/frontend/settings_window.h
 )
-target_link_libraries(klipper-gui PRIVATE recording_engine)
+target_link_libraries(klipper-gui PRIVATE recording_engine Qt6::Widgets)
 add_dependencies(klipper-gui klipper_build_info)
 target_include_directories(klipper-gui PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 
-target_link_libraries(klipper-gui PRIVATE Qt6::Widgets)
 
 # OBS launches this helper next to the host executable. Run on incremental
 # builds too, so a deleted helper or a system OBS update is picked up.
-add_custom_target(klipper_mux_helper
-    COMMAND ${CMAKE_COMMAND}
-        "-DSOURCE_FILE=${OBS_FFMPEG_MUX_EXECUTABLE}"
-        "-DDESTINATION_DIR=$<TARGET_FILE_DIR:klipper-gui>"
-        "-DHELPER_NAME=obs-ffmpeg-mux${CMAKE_EXECUTABLE_SUFFIX}"
-        -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CopyMuxHelper.cmake"
-    VERBATIM
-)
-add_dependencies(klipper-gui klipper_mux_helper)
-
-add_custom_target(klipper_nvenc_test_helper
-    COMMAND ${CMAKE_COMMAND}
-        "-DSOURCE_FILE=${OBS_NVENC_TEST}"
-        "-DDESTINATION_DIR=$<TARGET_FILE_DIR:klipper-gui>"
-        "-DHELPER_NAME=obs-nvenc-test${CMAKE_EXECUTABLE_SUFFIX}"
-        -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CopyNvencTestHelper.cmake"
-    VERBATIM
-)
-add_dependencies(klipper-gui klipper_nvenc_test_helper)
-
 include(GNUInstallDirs)
+function(bundle_obs_helper name executable)
+    add_custom_target(klipper_${name}
+        COMMAND ${CMAKE_COMMAND}
+            "-DSOURCE_FILE=${executable}"
+            "-DDESTINATION_DIR=$<TARGET_FILE_DIR:klipper-gui>"
+            "-DHELPER_NAME=${name}${CMAKE_EXECUTABLE_SUFFIX}"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CopyHelper.cmake"
+        VERBATIM
+    )
+    add_dependencies(klipper-gui klipper_${name})
+    install(PROGRAMS "${executable}" DESTINATION "${CMAKE_INSTALL_BINDIR}"
+            RENAME "${name}${CMAKE_EXECUTABLE_SUFFIX}")
+endfunction()
+
+bundle_obs_helper(obs-ffmpeg-mux "${OBS_FFMPEG_MUX_EXECUTABLE}")
+bundle_obs_helper(obs-nvenc-test "${OBS_NVENC_TEST}")
 install(TARGETS klipper-gui RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
-install(PROGRAMS "${OBS_FFMPEG_MUX_EXECUTABLE}"
-    DESTINATION "${CMAKE_INSTALL_BINDIR}"
-    RENAME "obs-ffmpeg-mux${CMAKE_EXECUTABLE_SUFFIX}"
-)
-install(PROGRAMS "${OBS_NVENC_TEST}"
-    DESTINATION "${CMAKE_INSTALL_BINDIR}"
-    RENAME "obs-nvenc-test${CMAKE_EXECUTABLE_SUFFIX}"
-)
+
+if(BUILD_TESTING AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    find_package(Qt6 REQUIRED COMPONENTS Test)
+    add_executable(klipper-tests
+        tests/regression.cpp
+        tests/fake_obs.cpp
+        src/frontend/settings_window.cpp
+        src/frontend/engine_worker.cpp
+    )
+    target_link_libraries(klipper-tests PRIVATE recording_engine Qt6::Widgets Qt6::Test)
+    add_test(NAME regression COMMAND klipper-tests)
+    set_tests_properties(regression PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 30)
+endif()

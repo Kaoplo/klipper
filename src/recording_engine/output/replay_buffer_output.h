@@ -4,7 +4,7 @@
 
 #pragma once
 
-#include <obs/obs.h>
+#include "output_events.h"
 
 #include <string>
 
@@ -14,11 +14,11 @@ class ReplayBufferOutput {
 public:
     ~ReplayBufferOutput();
 
-    bool initialize(obs_encoder_t *video_encoder, obs_encoder_t *audio_encoder,
-                    const std::string &directory, const std::string &format,
-                    const std::string &extension, int max_time_sec, int max_size_mb);
+    bool initialize(obs_encoder_t *video_encoder, obs_encoder_t *audio_encoder, const std::string &directory,
+                    const std::string &format, const std::string &extension, int max_time_sec,
+                    int max_size_mb);
 
-    bool start() const;
+    bool start();
     void stop() const;
 
     // dump the contents of the buffer to a file, safe to call repeatedly
@@ -26,8 +26,10 @@ public:
 
     [[nodiscard]] std::string lastReplayPath() const;
 
+    OutputEvents &events() { return events_; }
+
 private:
+    OutputEvents events_;
     obs_output_t *output_ = nullptr;
 };
-} // klipper
-
+} // namespace klipper
