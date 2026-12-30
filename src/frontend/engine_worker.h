@@ -1,9 +1,9 @@
 #pragma once
 
+#include "frontend/encoder_choice.h"
 #include "recording_engine/recording_engine.h"
 #include <QElapsedTimer>
 #include <QObject>
-#include <QStringList>
 #include <QTimer>
 
 namespace klipper {
@@ -32,7 +32,7 @@ public:
     void shutdownEngine();
 
 signals:
-    void configured(RecordingConfig config, QStringList encoders);
+    void configured(RecordingConfig config, EncoderChoices encoders);
     void stateChanged(EngineState state);
     void commandFinished();
 

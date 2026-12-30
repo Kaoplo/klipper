@@ -76,6 +76,7 @@ public:
 
 private:
     bool setup();
+    bool setupVideoEncoder();
     RecordingConfig config_;
     ObsContext context_;
 

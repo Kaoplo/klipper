@@ -27,7 +27,7 @@ private:
     void send(Command command);
     void render();
     EngineState state_;
-    QStringList encoders_;
+    EncoderChoices encoders_;
     bool pending_ = false;
     void setupUi();
     void setupShortcuts();

@@ -15,6 +15,7 @@ public:
     ~RecordingOutput();
 
     bool initialize(obs_encoder_t *video_encoder, obs_encoder_t *audio_encoder);
+    bool initializeVideoEncoder() const;
     bool start(const std::string &output_path);
     void stop();
 

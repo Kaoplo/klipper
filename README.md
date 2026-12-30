@@ -142,9 +142,15 @@ The GUI creates both output directories automatically. Most options currently re
 
 ### Applying settings
 
-Stop both outputs before opening settings. The dialog offers the video encoders registered by OBS, FPS and video bitrate. Resolution is read-only. Saving preserves the microphone setting and restarts the engine on the worker thread. If initialization fails, Klipper tries the previous configuration. You may need to approve screen sharing again. Settings last for the current session.
+Stop both outputs before opening settings. The dialog lets you choose a video encoder, FPS and video bitrate. Resolution is read-only. Saving preserves the microphone setting and restarts the engine on the worker thread. If initialization fails, Klipper tries the previous configuration. You may need to approve screen sharing again. Settings last for the current session.
 
-The status area reports unavailable audio sources and whether microphone capture is enabled. Audio device choices still come from `RecordingConfig`.
+The video encoder menu shows a curated selection from the installed OBS plugins. It hides internal, deprecated and duplicate variants. Both recording and replay use the same choice.
+
+- **Automatic (H.264)** tries NVIDIA NVENC, then VA-API, then CPU x264 during encoder initialization. Only registered candidates are tried. It does not switch encoders mid-recording.
+- **GPU** options show the backend and codec, such as **VA-API HEVC (GPU)**. Klipper prefers texture input where available. Hardware and driver support can still affect startup.
+- **CPU** options include **x264 H.264 (CPU)**, the default, and **SVT-AV1 (CPU)** when available. CPU AV1 can be demanding during gameplay.
+
+The status area reports when desktop audio is unavailable. Audio device choices still come from `RecordingConfig`.
 
 ## Troubleshooting
 
