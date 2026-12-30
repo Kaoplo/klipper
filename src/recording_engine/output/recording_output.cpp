@@ -27,6 +27,10 @@ bool RecordingOutput::initialize(obs_encoder_t *video_encoder, obs_encoder_t *au
     return true;
 }
 
+bool RecordingOutput::initializeVideoEncoder() const {
+    return output_ && obs_output_initialize_encoders(output_, OBS_OUTPUT_VIDEO);
+}
+
 bool RecordingOutput::start(const std::string &output_path) {
     if (!output_)
         return false;

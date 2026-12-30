@@ -51,8 +51,24 @@ void obs_post_load_modules() {
 bool obs_enum_input_types(size_t, const char **) {
     return false;
 }
-bool obs_enum_encoder_types(size_t, const char **) {
-    return false;
+bool obs_enum_encoder_types(size_t index, const char **id) {
+    if (index >= registered.size())
+        return false;
+    *id = registered[index].c_str();
+    return true;
+}
+obs_encoder_type obs_get_encoder_type(const char *) {
+    return OBS_ENCODER_VIDEO;
+}
+uint32_t obs_get_encoder_caps(const char *id) {
+    if (std::strcmp(id, "av1_ffmpeg_vaapi") == 0)
+        return OBS_ENCODER_CAP_INTERNAL;
+    if (std::strcmp(id, "ffmpeg_hevc_nvenc") == 0)
+        return OBS_ENCODER_CAP_DEPRECATED;
+    return 0;
+}
+bool obs_output_initialize_encoders(obs_output_t *, uint32_t flags) {
+    return flags == OBS_OUTPUT_VIDEO && (!rejectHardware || attempted.back() == "obs_x264");
 }
 video_t *obs_get_video() {
     return nullptr;
@@ -90,6 +106,7 @@ uint32_t obs_source_get_height(obs_source_t *) {
 }
 
 obs_encoder_t *obs_video_encoder_create(const char *id, const char *, obs_data_t *, obs_data_t *) {
+    attempted.emplace_back(id);
     if (failure == Failure::Encoder || std::strcmp(id, "invalid") == 0)
         return nullptr;
     ++live;

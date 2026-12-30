@@ -48,9 +48,9 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     worker_->moveToThread(&worker_thread_);
     connect(&worker_thread_, &QThread::finished, worker_, &QObject::deleteLater);
 
-    connect(worker_, &EngineWorker::configured, this, [this](RecordingConfig config, QStringList ids) {
+    connect(worker_, &EngineWorker::configured, this, [this](RecordingConfig config, EncoderChoices choices) {
         current_config_ = config;
-        encoders_ = ids;
+        encoders_ = choices;
     });
     connect(worker_, &EngineWorker::stateChanged, this, [this](EngineState state) {
         state_ = state;
@@ -188,7 +188,8 @@ void MainWindow::render() {
             lines << (state_.stoppingRecording ? "Finishing recording..." : "Recording");
         if (state_.replay)
             lines << (state_.stoppingReplay ? "Stopping replay..." : "Replay buffer running");
-        lines << state_.audio;
+        if (!state_.audio.isEmpty())
+            lines << state_.audio;
     }
     if (state_.saveTimedOut)
         lines << "Save unconfirmed. Check the replay directory or restart the buffer.";

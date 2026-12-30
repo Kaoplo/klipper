@@ -14,16 +14,16 @@ namespace klipper {
 
 class EncoderFactory {
 public:
-    struct Encoder {
-        const char* id;
-        const char* codec;
-        const obs_encoder_type type;
+    static constexpr const char *automatic = "auto";
+    struct VideoOption {
+        std::string id;
+        std::string label;
+        bool automaticCandidate;
     };
 
+    static std::vector<VideoOption> videoOptions();
     static obs_encoder_t *createVideoEncoder(const RecordingConfig &config);
     static obs_encoder_t *createAudioEncoder(const RecordingConfig &config);
-
-    static std::vector<Encoder> enumerate_encoders();
 };
 
 }

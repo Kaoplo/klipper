@@ -10,7 +10,7 @@
 
 namespace klipper {
 
-SettingsPopup::SettingsPopup(const RecordingConfig &config, const QStringList &encoders, QWidget *parent)
+SettingsPopup::SettingsPopup(const RecordingConfig &config, const EncoderChoices &encoders, QWidget *parent)
     : QDialog(parent) {
     config_ = config;
     setWindowFlags(Qt::Window);
@@ -24,10 +24,11 @@ SettingsPopup::SettingsPopup(const RecordingConfig &config, const QStringList &e
     res_opt_->setEnabled(false);
 
     video_enc_opt_ = new QComboBox(this);
-    video_enc_opt_->addItems(encoders);
+    for (const auto &option : encoders)
+        video_enc_opt_->addItem(option.label, option.id);
     const auto id = QString::fromStdString(config.video_encoder_id);
-    video_enc_opt_->setPlaceholderText(id + " (unavailable)");
-    video_enc_opt_->setCurrentIndex(encoders.indexOf(id));
+    video_enc_opt_->setPlaceholderText("Select an available encoder");
+    video_enc_opt_->setCurrentIndex(video_enc_opt_->findData(id));
 
     fps_opt_ = new QSpinBox(this);
     fps_opt_->setRange(10, 240);
@@ -60,7 +61,7 @@ SettingsPopup::SettingsPopup(const RecordingConfig &config, const QStringList &e
 void SettingsPopup::onSaveClicked() {
     config_.fps_num = fps_opt_->value();
     config_.video_bitrate_kbps = bitrate_opt_->value();
-    config_.video_encoder_id = video_enc_opt_->currentText().toStdString();
+    config_.video_encoder_id = video_enc_opt_->currentData().toString().toStdString();
     emit configSaved(config_);
     accept();
 }

@@ -2,6 +2,7 @@
 #include "fake_obs.h"
 #include "frontend/engine_worker.h"
 #include "frontend/settings_window.h"
+#include <QComboBox>
 #include <QPushButton>
 #include <QSpinBox>
 
@@ -22,7 +23,7 @@ private slots:
     void settings() {
         for (bool enabled : {false, true}) {
             config.capture_microphone = enabled;
-            SettingsPopup dialog(config, {"other", "obs_x264"});
+            SettingsPopup dialog(config, {{"other", "Other"}, {"obs_x264", "x264 H.264 (CPU)"}});
             QSignalSpy spy(&dialog, &SettingsPopup::configSaved);
             if (!enabled)
                 dialog.findChild<QSpinBox *>()->setValue(30);
@@ -41,6 +42,63 @@ private slots:
             button->click();
         QVERIFY(spy.isEmpty());
         QCOMPARE(dialog.result(), int(QDialog::Rejected));
+    }
+
+    void encoderChoices() {
+        fake::registered = {"obs_x264", "ffmpeg_vaapi", "ffmpeg_svt_av1", "ffmpeg_aom_av1",
+                            "ffmpeg_vaapi_tex", "hevc_ffmpeg_vaapi", "obs_nvenc_h264_tex",
+                            "ffmpeg_hevc_nvenc", "av1_ffmpeg_vaapi", "unknown"};
+        EngineWorker worker;
+        EncoderChoices choices;
+        connect(&worker, &EngineWorker::configured, this,
+                [&](RecordingConfig, EncoderChoices available) { choices = available; });
+        worker.initializeEngine(config);
+        QCOMPARE(choices.size(), 6);
+        QCOMPARE(choices[0].id, "auto");
+        QCOMPARE(choices[1].id, "obs_nvenc_h264_tex");
+        QCOMPARE(choices[1].label, "NVENC H.264 (GPU)");
+        QCOMPARE(choices[2].id, "ffmpeg_vaapi_tex");
+        QCOMPARE(choices[3].id, "hevc_ffmpeg_vaapi");
+        QCOMPARE(choices[4].id, "obs_x264");
+        QCOMPARE(choices[5].id, "ffmpeg_svt_av1");
+
+        SettingsPopup dialog(config, choices);
+        QSignalSpy spy(&dialog, &SettingsPopup::configSaved);
+        for (auto *combo : dialog.findChildren<QComboBox *>()) {
+            if (!combo->isEnabled())
+                continue;
+            QCOMPARE(combo->currentText(), "x264 H.264 (CPU)");
+            combo->setCurrentIndex(2);
+            QCOMPARE(combo->currentText(), "VA-API H.264 (GPU)");
+        }
+        for (auto *button : dialog.findChildren<QPushButton *>())
+            if (button->text().startsWith("Save"))
+                button->click();
+        QCOMPARE(spy.size(), 1);
+        QCOMPARE(spy.first().first().value<RecordingConfig>().video_encoder_id, "ffmpeg_vaapi_tex");
+        worker.shutdownEngine();
+
+        RecordingConfig automatic = config;
+        automatic.video_encoder_id = "auto";
+        fake::attempted.clear();
+        worker.initializeEngine(automatic);
+        QCOMPARE(fake::attempted.size(), 1u);
+        QCOMPARE(fake::attempted.front(), "obs_nvenc_h264_tex");
+        worker.shutdownEngine();
+        fake::attempted.clear();
+        fake::rejectHardware = true;
+        worker.initializeEngine(automatic);
+        QCOMPARE(fake::attempted.size(), 3u);
+        QCOMPARE(fake::attempted.back(), "obs_x264");
+        worker.shutdownEngine();
+        QCOMPARE(fake::live, 0);
+        fake::registered = {"ffmpeg_svt_av1"};
+        worker.initializeEngine(config);
+        QCOMPARE(choices.size(), 1);
+        QCOMPARE(choices.front().id, "ffmpeg_svt_av1");
+        worker.shutdownEngine();
+        fake::registered.clear();
+        fake::rejectHardware = false;
     }
 
     void retryAfterFailure() {

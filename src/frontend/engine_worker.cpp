@@ -43,18 +43,19 @@ void EngineWorker::initializeEngine(const RecordingConfig &config) {
         return;
     }
 
-    QStringList encoders;
-    for (const auto &encoder : EncoderFactory::enumerate_encoders())
-        if (encoder.type == OBS_ENCODER_VIDEO)
-            encoders.append(QString::fromUtf8(encoder.id));
+    EncoderChoices encoders;
+    bool hasH264 = false;
+    for (const auto &option : EncoderFactory::videoOptions()) {
+        encoders.append({QString::fromStdString(option.id), QString::fromStdString(option.label)});
+        hasH264 |= option.automaticCandidate;
+    }
+    if (hasH264)
+        encoders.prepend({EncoderFactory::automatic, "Automatic (H.264)"});
     emit configured(current_config_, encoders);
     state_.initialized = true;
     state_.ready = engine_.captureReady();
     if (current_config_.capture_desktop_audio && !engine_.desktopAvailable())
-        state_.audio = "Desktop audio unavailable. ";
-    state_.audio += !current_config_.capture_microphone ? "Microphone off."
-                    : engine_.microphoneAvailable()     ? "Microphone enabled."
-                                                        : "Microphone unavailable.";
+        state_.audio = "Desktop audio unavailable.";
     timer_->start(100);
     finish();
 }

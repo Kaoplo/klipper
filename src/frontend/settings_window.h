@@ -7,6 +7,7 @@
 #include <QDialog>
 #include <QFormLayout>
 
+#include "frontend/encoder_choice.h"
 #include "recording_engine/config/recording_config.h"
 
 class QLabel;
@@ -20,7 +21,7 @@ class SettingsPopup : public QDialog {
     Q_OBJECT
 
 public:
-    explicit SettingsPopup(const RecordingConfig &config, const QStringList &encoders,
+    explicit SettingsPopup(const RecordingConfig &config, const EncoderChoices &encoders,
                            QWidget *parent = nullptr);
 signals:
     void configSaved(const RecordingConfig &newConfig);

@@ -52,6 +52,42 @@ bool RecordingEngine::initialize(const RecordingConfig &config) {
     return false;
 }
 
+bool RecordingEngine::setupVideoEncoder() {
+    const bool automatic = config_.video_encoder_id == EncoderFactory::automatic;
+    std::vector<std::string> candidates;
+    if (automatic) {
+        for (const auto &option : EncoderFactory::videoOptions())
+            if (option.automaticCandidate)
+                candidates.push_back(option.id);
+    } else {
+        candidates.push_back(config_.video_encoder_id);
+    }
+
+    auto settings = config_;
+    for (const auto &id : candidates) {
+        settings.video_encoder_id = id;
+        video_encoder_ = EncoderFactory::createVideoEncoder(settings);
+        if (!video_encoder_)
+            continue;
+
+        file_output_ = std::make_unique<RecordingOutput>();
+        if (!file_output_->initialize(video_encoder_, audio_encoder_))
+            return false;
+
+        // Registration alone doesn't guarantee a working driver. Probe before
+        // sharing the selected encoder with replay or opening any media file.
+        if (!automatic || file_output_->initializeVideoEncoder())
+            return true;
+
+        std::cerr << "Could not initialize " << id << ", trying next H.264 encoder\n";
+        file_output_.reset();
+        obs_encoder_release(video_encoder_);
+        video_encoder_ = nullptr;
+    }
+    std::cerr << "No usable video encoder for " << config_.video_encoder_id << '\n';
+    return false;
+}
+
 bool RecordingEngine::setup() {
 
     if (!context_.initialize(config_)) {
@@ -65,25 +101,14 @@ bool RecordingEngine::setup() {
     }
     obs_set_output_source(0, capture_source_);
 
-    video_encoder_ = EncoderFactory::createVideoEncoder(config_);
-    if (!video_encoder_) {
-        std::cerr << "failed to create video encoder ('" << config_.video_encoder_id << "')\n";
-    }
-
     audio_encoder_ = EncoderFactory::createAudioEncoder(config_);
     if (!audio_encoder_) {
         std::cerr << "failed to create audio encoder ('" << config_.audio_encoder_id << "')\n";
-    }
-
-    if (!video_encoder_ || !audio_encoder_) {
         return false;
     }
 
-    file_output_ = std::make_unique<RecordingOutput>();
-    if (!file_output_->initialize(video_encoder_, audio_encoder_)) {
-        std::cerr << "failed to create output\n";
+    if (!setupVideoEncoder())
         return false;
-    }
 
     replay_output_ = std::make_unique<ReplayBufferOutput>();
     if (!replay_output_->initialize(video_encoder_, audio_encoder_, config_.replay_buffer_directory,

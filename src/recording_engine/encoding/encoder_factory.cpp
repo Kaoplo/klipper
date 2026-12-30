@@ -4,9 +4,7 @@
 
 #include "recording_engine/encoding/encoder_factory.h"
 
-#include <iostream>
-
-#include "recording_engine/config/recording_config.h"
+#include <unordered_set>
 
 namespace klipper {
 
@@ -40,14 +38,41 @@ obs_encoder_t *EncoderFactory::createAudioEncoder(const RecordingConfig &config)
     return encoder;
 }
 
-std::vector<EncoderFactory::Encoder> EncoderFactory::enumerate_encoders() {
-    size_t index = 0;
-    const char *id = nullptr;
-    std::vector<Encoder> output;
+std::vector<EncoderFactory::VideoOption> EncoderFactory::videoOptions() {
+    // Registration order varies. Prefer texture input within each backend,
+    // and use this ordering for automatic H.264 selection as well.
+    struct Family {
+        const char *label;
+        bool automaticCandidate;
+        std::vector<const char *> ids;
+    };
+    static const Family families[] = {
+        {"NVENC H.264 (GPU)", true, {"obs_nvenc_h264_tex", "obs_nvenc_h264_cuda", "ffmpeg_nvenc"}},
+        {"VA-API H.264 (GPU)", true, {"ffmpeg_vaapi_tex", "ffmpeg_vaapi"}},
+        {"NVENC HEVC (GPU)", false, {"obs_nvenc_hevc_tex", "obs_nvenc_hevc_cuda", "ffmpeg_hevc_nvenc"}},
+        {"VA-API HEVC (GPU)", false, {"hevc_ffmpeg_vaapi_tex", "hevc_ffmpeg_vaapi"}},
+        {"NVENC AV1 (GPU)", false, {"obs_nvenc_av1_tex", "obs_nvenc_av1_cuda"}},
+        {"VA-API AV1 (GPU)", false, {"av1_ffmpeg_vaapi_tex", "av1_ffmpeg_vaapi"}},
+        {"x264 H.264 (CPU)", true, {"obs_x264"}},
+        {"SVT-AV1 (CPU)", false, {"ffmpeg_svt_av1"}},
+    };
 
-    while (obs_enum_encoder_types(index++, &id)) {
-        output.push_back({id, obs_get_encoder_codec(id), obs_get_encoder_type(id)});
+    std::unordered_set<std::string> available;
+    const char *id = nullptr;
+    for (size_t i = 0; obs_enum_encoder_types(i, &id); ++i) {
+        if (obs_get_encoder_type(id) == OBS_ENCODER_VIDEO &&
+            !(obs_get_encoder_caps(id) & (OBS_ENCODER_CAP_INTERNAL | OBS_ENCODER_CAP_DEPRECATED)))
+            available.insert(id);
     }
-    return output;
+    std::vector<VideoOption> options;
+    for (const auto &family : families) {
+        for (auto candidate : family.ids) {
+            if (available.count(candidate)) {
+                options.push_back({candidate, family.label, family.automaticCandidate});
+                break;
+            }
+        }
+    }
+    return options;
 }
-}
+} // namespace klipper
