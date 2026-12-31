@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Klipper
+Comment=Record the screen and save instant replays
+Exec=klipper-gui
+Icon=hu.pawz.klipper
+Terminal=false
+Categories=AudioVideo;Recorder;

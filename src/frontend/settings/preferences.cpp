@@ -137,26 +137,34 @@ RecordingConfig loadPreferences(const RecordingConfig &defaults) {
     return c;
 }
 
+QVariantMap preferenceValues(const RecordingConfig &c) {
+    return {
+        {"Capture/rememberScreen", c.remember_screen},
+        {"Video/resolution", QSize(c.output_width, c.output_height)},
+        {"Video/fps", c.fps_num},
+        {"Video/bitrate", c.video_bitrate_kbps},
+        {"Video/encoder", QString::fromStdString(c.video_encoder_id)},
+        {"Audio/desktop", c.capture_desktop_audio},
+        {"Audio/microphone", c.capture_microphone},
+        {"Audio/desktopDevice", QString::fromStdString(c.desktop_audio_device_id)},
+        {"Audio/microphoneDevice", QString::fromStdString(c.microphone_device_id)},
+        {"Audio/tracks", int(c.track_mode)},
+        {"Audio/bitrate", c.audio_bitrate_kbps},
+        {"Recording/directory", QString::fromStdString(c.recording_directory)},
+        {"Recording/template", QString::fromStdString(c.recording_template)},
+        {"Replay/directory", QString::fromStdString(c.replay_buffer_directory)},
+        {"Replay/template", QString::fromStdString(c.replay_template)},
+        {"Replay/seconds", c.replay_buffer_max_time_sec},
+    };
+}
+
 bool savePreferences(const RecordingConfig &c) {
     QSettings s("klipper", "klipper");
-    s.setValue("Capture/rememberScreen", c.remember_screen);
     if (!c.remember_screen)
         s.remove(tokenKey);
-    s.setValue("Video/resolution", QSize(c.output_width, c.output_height));
-    s.setValue("Video/fps", c.fps_num);
-    s.setValue("Video/bitrate", c.video_bitrate_kbps);
-    s.setValue("Video/encoder", QString::fromStdString(c.video_encoder_id));
-    s.setValue("Audio/desktop", c.capture_desktop_audio);
-    s.setValue("Audio/microphone", c.capture_microphone);
-    s.setValue("Audio/desktopDevice", QString::fromStdString(c.desktop_audio_device_id));
-    s.setValue("Audio/microphoneDevice", QString::fromStdString(c.microphone_device_id));
-    s.setValue("Audio/tracks", int(c.track_mode));
-    s.setValue("Audio/bitrate", c.audio_bitrate_kbps);
-    s.setValue("Recording/directory", QString::fromStdString(c.recording_directory));
-    s.setValue("Recording/template", QString::fromStdString(c.recording_template));
-    s.setValue("Replay/directory", QString::fromStdString(c.replay_buffer_directory));
-    s.setValue("Replay/template", QString::fromStdString(c.replay_template));
-    s.setValue("Replay/seconds", c.replay_buffer_max_time_sec);
+    const auto values = preferenceValues(c);
+    for (auto it = values.cbegin(); it != values.cend(); ++it)
+        s.setValue(it.key(), it.value());
     s.sync();
     return s.status() == QSettings::NoError;
 }

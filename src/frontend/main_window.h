@@ -15,6 +15,7 @@ class QComboBox;
 
 namespace klipper {
 
+class GlobalShortcuts;
 class MainWindow : public QMainWindow {
     Q_OBJECT
 
@@ -31,6 +32,7 @@ private:
     bool pending_ = false;
     void setupUi();
     void setupShortcuts();
+    GlobalShortcuts *shortcuts_ = nullptr;
     void showAbout();
     RecordingConfig current_config_, defaults_;
 

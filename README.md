@@ -13,7 +13,7 @@ The current implementation targets Linux, with defaults matching Arch Linux/Cach
 - Generate a timestamped filename on every recording start, adding numeric suffixes when files already exist.
 - Save video, audio, output and replay preferences across restarts.
 
-There is no live preview, streaming UI, or global hotkey support yet.
+Klipper supports global shortcuts through the XDG desktop portal. Live preview and streaming are not yet available.
 
 ## Development environment
 
@@ -24,7 +24,7 @@ You need:
 | GCC or Clang with C++17 support | C++ compiler, including `std::filesystem` |
 | CMake 3.19 or newer | Project configuration |
 | Ninja or Make | Build execution |
-| Qt 6 development files with Widgets | GUI and automatic Qt meta-object generation |
+| Qt 6 development files with Widgets and D-Bus | GUI and automatic Qt meta-object generation |
 | libobs headers and library | Recording engine |
 | OBS plugins, graphics module, data files, and helpers (`obs-ffmpeg-mux`, `obs-nvenc-test`) | Runtime capture, encoding, and file output |
 | pkg-config and GLib development files | Linux GLib event loop used for portal integration |
@@ -36,7 +36,7 @@ The Linux regression tests also require Qt 6 Test. Use `-DBUILD_TESTING=OFF` for
 Install the development dependencies:
 
 ```bash
-sudo pacman -Syu --needed base-devel git cmake ninja pkgconf qt6-base glib2 simde obs-studio ffmpeg
+sudo pacman -Syu --needed base-devel git cmake ninja pkgconf dbus qt6-base glib2 simde obs-studio ffmpeg
 ```
 
 Arch's native OBS package includes the libobs headers, runtime plugins, and helper executables. See the [package file list](https://archlinux.org/packages/extra/x86_64/obs-studio/files/) for installed paths.
@@ -45,7 +45,7 @@ For Wayland capture, use a working PipeWire session and `xdg-desktop-portal` wit
 
 ### Other Linux distributions
 
-Install equivalent compiler, CMake, Qt 6 Widgets, GLib, libobs development, and native OBS runtime packages through your distribution. A Flatpak OBS installation alone does not provide the host development environment expected by this build.
+Install equivalent compiler, CMake, Qt 6 Widgets and D-Bus, GLib, libobs development, and native OBS runtime packages through your distribution. A Flatpak OBS installation alone does not provide the host development environment expected by this build.
 
 Klipper automatically uses the newer `/usr/lib/obs-modules/core` and `/usr/share/obs/obs-modules/core` layout when the core FFmpeg plugin is present there. Check these defaults in [recording_config.h](src/recording_engine/config/recording_config.h) and change them if your distribution installs OBS elsewhere:
 
@@ -110,15 +110,27 @@ Running from `build/` also makes the current relative icon path, `../assets/512.
 3. Click **Start Replay Buffer**, allow footage to accumulate, then **Save Clip** to write recent footage to disk.
 4. Stop the replay buffer when finished. Recording and buffering can run simultaneously.
 
-The keyboard shortcuts work while the main window has focus:
+### Global shortcuts
 
-| Shortcut | Action |
+Klipper requests these shortcuts automatically at launch. Approve the desktop prompt if one appears.
+
+| Default | Action |
 | --- | --- |
-| `Ctrl+Alt+R` | Toggle recording |
-| `Ctrl+Alt+B` | Toggle replay buffer |
-| `Ctrl+Alt+S` | Save a replay clip |
+| `Alt+F9` | Start or stop recording |
+| `Alt+F10` | Save an instant replay while the buffer is running |
+| `Alt+Shift+F10` | Turn instant replay on or off |
 
-They do not work globally while a game or another application has focus.
+**Settings → Shortcuts** shows the bindings your desktop assigned. Use **Configure Shortcuts** on portals supporting version 2 or later, or edit the bindings in your desktop settings. Desktop changes take effect immediately and persist independently of Klipper’s Save and Cancel buttons.
+
+If registration fails or a binding is missing, the tab shows a warning. Each affected default works only while the main window has focus. Check that your desktop portal backend provides GlobalShortcuts and use **Retry Registration** after resolving an error.
+
+When running directly from a build directory, the portal may be missing the `hu.pawz.klipper` desktop entry. Choose **Install Desktop Entry** in **Settings → Shortcuts** to create a per-user launcher pointing to the current executable and retry registration. The launcher depends on the executable staying in that location.
+
+For a permanent installation, install the launcher, icon and binaries together. For a local install, ensure `~/.local/bin` is on your desktop session’s PATH and run the following after building.
+
+```bash
+cmake --install build --prefix "$HOME/.local"
+```
 
 ### Output paths and defaults
 
@@ -139,7 +151,7 @@ Recording filenames use OBS date/time placeholders, for example `Rekording-2026-
 
 ### Applying settings
 
-Stop recording and replay buffering before opening **Settings**. **Save** checks that the directories are writable and restarts the engine. You may need to approve screen sharing again. Klipper stores successfully applied preferences using QSettings, normally in `~/.config/klipper/klipper.conf`. If initialization fails, it tries the previous settings. **Retry with Defaults** can recover from a failed launch. **Restore Defaults** changes the dialog only until you save.
+Stop recording and replay buffering before opening **Settings**. **Save** checks that the directories are writable and restarts the engine if recording preferences have changed. You may need to approve screen sharing again. Klipper stores successfully applied preferences using QSettings, normally in `~/.config/klipper/klipper.conf`. If initialization fails, it tries the previous settings. **Retry with Defaults** can recover from a failed launch. **Restore Defaults** changes the dialog only until you save.
 
 #### Screen selection on Wayland
 
@@ -253,7 +265,7 @@ Run the Linux regression suite after building:
 ctest --test-dir build --output-on-failure
 ```
 
-The tests use Qt's offscreen platform, simulated devices and real libobs signal and procedure handlers. They exercise configuration, cleanup after partial startup, retries, concurrent output controls and asynchronous clip saves. Use a graphical session to check the actual media:
+When `dbus-run-session` is installed at configure time, CTest also tests shortcuts against a simulated portal on a private bus. The tests use Qt's offscreen platform, simulated devices and real libobs signal and procedure handlers. They exercise configuration, cleanup after partial startup, retries, concurrent output controls and asynchronous clip saves. Use a graphical session to check the actual media:
 
 1. Deny screen sharing, check the start controls stay disabled, then retry and approve. On a Wayland portal that supports restoration, allow the selection to be remembered. Restart twice and change bitrate to check token rotation. Test **Select Screen** and **Forget Selection**, then confirm the portal asks again with remembering disabled.
 2. Start and stop two recordings; confirm distinct files and playable video/audio.
@@ -261,7 +273,8 @@ The tests use Qt's offscreen platform, simulated devices and real libobs signal 
 4. Record while the replay buffer runs and confirm both outputs work.
 5. Stop both outputs, change FPS or bitrate, and verify recording after reinitialization.
 6. With microphone capture disabled, change only bitrate and verify the resulting clip contains no microphone audio.
-7. Test a failed write in a temporary output directory, then close during recording and check the console for shutdown errors.
+7. Test all three shortcuts with another application focused. Change one binding and confirm it updates in Settings and still works after restarting Klipper.
+8. Test a failed write in a temporary output directory, then close during recording and check the console for shutdown errors.
 
 Klipper allows one outstanding clip save. It shows the path after OBS signals completion and the file exists. If confirmation takes longer than 30 seconds, check the replay directory. Further saves wait for confirmation or a buffer restart.
 
