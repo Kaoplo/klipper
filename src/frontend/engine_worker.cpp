@@ -1,6 +1,10 @@
 #include "frontend/engine_worker.h"
 #include "recording_engine/encoding/encoder_factory.h"
 
+#include "settings/preferences.h"
+#include <QStandardPaths>
+#include <QTemporaryFile>
+#include <QDir>
 #include <filesystem>
 
 namespace klipper {
@@ -14,27 +18,39 @@ void EngineWorker::finish() {
     emit commandFinished();
 }
 
-void EngineWorker::initializeEngine(const RecordingConfig &config) {
+void EngineWorker::refreshDevices() {
+    if (state_.initialized)
+        emit devicesAvailable(AudioCaptureSource::devices(false), AudioCaptureSource::devices(true));
+}
+
+void EngineWorker::initializeEngine(const RecordingConfig &config, bool persist) {
     if (state_.busy()) {
         state_.message = "Stop both outputs before applying settings.";
         finish();
         return;
     }
-    try {
-        std::filesystem::create_directories(std::filesystem::u8path(config.replay_buffer_directory));
-        const auto directory = std::filesystem::u8path(config.output_path).parent_path();
-        if (!directory.empty())
-            std::filesystem::create_directories(directory);
-    } catch (const std::filesystem::filesystem_error &error) {
-        state_.message = QString::fromUtf8(error.what());
+    if (!config.capture_desktop_audio && !config.capture_microphone &&
+        QStandardPaths::findExecutable("ffmpeg").isEmpty()) {
+        state_.message = "Video-only output requires FFmpeg. Install ffmpeg or enable audio.";
         finish();
         return;
+    }
+    for (const auto &directory : {config.recording_directory, config.replay_buffer_directory}) {
+        QDir dir(QString::fromStdString(directory));
+        QTemporaryFile probe(dir.filePath(".klipper-XXXXXX"));
+        if (!dir.mkpath(".") || !probe.open()) {
+            state_.message = "Cannot create or write to " + dir.path();
+            finish();
+            return;
+        }
     }
 
     const bool restore = state_.initialized;
     shutdownEngine();
     if (engine_.initialize(config)) {
         current_config_ = config;
+        if (persist && !savePreferences(config))
+            state_.message = "Settings applied, but could not be saved to disk.";
     } else if (restore && engine_.initialize(current_config_)) {
         state_.message = "Could not apply settings. Previous settings restored.";
     } else {
@@ -106,7 +122,7 @@ void EngineWorker::poll() {
     const bool ready = engine_.captureReady();
     bool changed = ready != state_.ready;
     state_.ready = ready;
-    if (engine_.takeSaved() && (state_.saving || state_.saveTimedOut)) {
+    if (auto saved = engine_.takeSaved(); saved && (state_.saving || state_.saveTimedOut)) {
         state_.saveTimedOut = false;
         const auto path = engine_.lastReplayPath();
         std::error_code error;
@@ -114,6 +130,8 @@ void EngineWorker::poll() {
             !path.empty() && std::filesystem::is_regular_file(std::filesystem::u8path(path), error)
                 ? "Saved clip: " + QString::fromStdString(path)
                 : "Clip file unavailable. Check the replay directory.";
+        if (!*saved)
+            state_.message = "Could not remove the silent clip track. Check FFmpeg and disk space.";
         state_.saving = false;
         changed = true;
     }

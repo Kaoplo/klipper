@@ -1,44 +1,29 @@
-//
-// Created by kaoplo on 8/12/26.
-//
-
 #pragma once
-
 #include <QDialog>
-#include <QFormLayout>
-
 #include "frontend/encoder_choice.h"
 #include "recording_engine/config/recording_config.h"
-
-class QLabel;
-class QPushButton;
-class QTextEdit;
-class QComboBox;
-class QSpinBox;
+#include "recording_engine/capture/audio_capture_source.h"
 
 namespace klipper {
+class VideoSettings;
+class AudioSettings;
+class OutputSettings;
+
 class SettingsPopup : public QDialog {
     Q_OBJECT
-
 public:
-    explicit SettingsPopup(const RecordingConfig &config, const EncoderChoices &encoders,
-                           QWidget *parent = nullptr);
+    SettingsPopup(const RecordingConfig &config, const EncoderChoices &encoders, QWidget *parent = nullptr);
+    void setDevices(const AudioDevices &desktop, const AudioDevices &microphones);
 signals:
-    void configSaved(const RecordingConfig &newConfig);
+    void configSaved(const RecordingConfig &config);
 
 private:
+    void load(const RecordingConfig &config);
+    void updateForm();
     RecordingConfig config_;
-    void onSaveClicked();
-    QFormLayout *form_ = nullptr;
-    QPushButton *save_button_ = nullptr;
-    QPushButton *close_button_ = nullptr; // close without saving
-
-    // settings
-    QComboBox *res_opt_ = nullptr; // all these have their labels created by the form layout
-    QComboBox *video_enc_opt_ = nullptr;
-
-    QSpinBox *fps_opt_ = nullptr;
-    QSpinBox *bitrate_opt_ = nullptr;
-    // still add audio settings
+    VideoSettings *video_;
+    AudioSettings *audio_;
+    OutputSettings *output_;
+    QPushButton *save_;
 };
 } // namespace klipper

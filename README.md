@@ -8,12 +8,12 @@ The current implementation targets Linux, with defaults matching Arch Linux/Cach
 
 - Start and stop file recording from the GUI.
 - Start a replay buffer and save recent footage without stopping the buffer.
-- Run recording and the replay buffer together, sharing one video/audio encoder pair.
-- Capture desktop audio, with optional microphone capture configured in code.
+- Run recording and the replay buffer together, sharing a video encoder and one AAC encoder per audio track.
+- Select desktop and microphone devices and mix or isolate their audio in recordings and replays.
 - Generate a timestamped filename on every recording start, adding numeric suffixes when files already exist.
-- Change the video encoder, FPS and video bitrate through a basic settings dialog.
+- Save video, audio, output and replay preferences across restarts.
 
-There is no live preview, streaming UI, global hotkey support, or persistent settings storage yet.
+There is no live preview, streaming UI, or global hotkey support yet.
 
 ## Development environment
 
@@ -36,7 +36,7 @@ The Linux regression tests also require Qt 6 Test. Use `-DBUILD_TESTING=OFF` for
 Install the development dependencies:
 
 ```bash
-sudo pacman -Syu --needed base-devel git cmake ninja pkgconf qt6-base glib2 obs-studio
+sudo pacman -Syu --needed base-devel git cmake ninja pkgconf qt6-base glib2 simde obs-studio ffmpeg
 ```
 
 Arch's native OBS package includes the libobs headers, runtime plugins, and helper executables. See the [package file list](https://archlinux.org/packages/extra/x86_64/obs-studio/files/) for installed paths.
@@ -122,27 +122,28 @@ They do not work globally while a game or another application has focus.
 
 ### Output paths and defaults
 
-The GUI uses your system's configured Videos directory (typically `~/Videos` on Linux), with a home-directory fallback if no location is returned. It creates the `Klipper` and `Klipper/Replays` subdirectories automatically and reports directory-creation errors in the window.
+The GUI uses your system's configured Videos directory (typically `~/Videos` on Linux), with a fallback to `~/Videos`. It creates the `Klipper` and `Klipper/Replays` subdirectories automatically and reports directory-creation errors in the window.
 
 | Setting | Default |
 | --- | --- |
 | Recording path template | `<Videos>/Klipper/Rekording-%CCYY-%MM-%DD %hh-%mm-%ss.mp4` |
 | Replay directory | `<Videos>/Klipper/Replays` |
-| Replay filename template | `Klip-%CCYY-%MM-%DD %hh-%mm-%ss` |
-| Replay extension | `mp4` |
-| Replay limits | 30 seconds / 500 MB |
-| Output video | 1920 × 1080, 60 FPS |
+| Replay filename template | `Klip-%CCYY-%MM-%DD %hh-%mm-%ss.mp4` |
+| Replay length | 30 seconds |
+| Output video | 1080 pixels high or native if lower, 60 FPS |
 | Video encoder | `obs_x264`, 10,000 kbps |
 | Audio encoder | `ffmpeg_aac`, 128 kbps, 48 kHz stereo |
 | Desktop audio / microphone | Enabled / disabled |
 
-Recording filenames use OBS date/time placeholders, for example `Rekording-2026-09-08 14-30-00.mp4`. Existing names receive a suffix such as ` (2)` before the extension. The recording template includes its extension; the replay template has a separate extension setting.
-
-The GUI creates both output directories automatically. Most options currently require editing `RecordingConfig` and rebuilding. The GUI fills the base capture dimensions from Qt's primary screen size.
+Recording filenames use OBS date/time placeholders, for example `Rekording-2026-09-08 14-30-00.mp4`. Existing names receive a suffix such as ` (2)` before the extension. Both templates include the `.mp4` extension.
 
 ### Applying settings
 
-Stop both outputs before opening settings. The dialog lets you choose a video encoder, FPS and video bitrate. Resolution is read-only. Saving preserves the microphone setting and restarts the engine on the worker thread. If initialization fails, Klipper tries the previous configuration. You may need to approve screen sharing again. Settings last for the current session.
+Stop recording and replay buffering before opening **Settings**. **Save** checks that the directories are writable and restarts the engine. You may need to approve screen sharing again. Klipper stores successfully applied preferences using QSettings, normally in `~/.config/klipper/klipper.conf`. If initialization fails, it tries the previous settings. **Retry with Defaults** can recover from a failed launch. **Restore Defaults** changes the dialog only until you save.
+
+#### Video
+
+The primary display sets the base resolution. Select a smaller output size to downscale while keeping the aspect ratio, with dimensions rounded to even pixels. Frame rate, video bitrate and per-track audio bitrate apply to both outputs.
 
 The video encoder menu shows a curated selection from the installed OBS plugins. It hides internal, deprecated and duplicate variants. Both recording and replay use the same choice.
 
@@ -150,7 +151,23 @@ The video encoder menu shows a curated selection from the installed OBS plugins.
 - **GPU** options show the backend and codec, such as **VA-API HEVC (GPU)**. Klipper prefers texture input where available. Hardware and driver support can still affect startup.
 - **CPU** options include **x264 H.264 (CPU)**, the default, and **SVT-AV1 (CPU)** when available. CPU AV1 can be demanding during gameplay.
 
-The status area reports when desktop audio is unavailable. Audio device choices still come from `RecordingConfig`.
+#### Audio
+
+Enable desktop and microphone capture independently and select a device or **System Default** for each. The microphone is off by default. Saving with it enabled also enables it on future launches. Reopen settings to refresh device lists.
+
+| Mode | Track 1 | Track 2 | Track 3 |
+| --- | --- | --- | --- |
+| Single track | Desktop + microphone | — | — |
+| Separate tracks | Desktop | Microphone | — |
+| Mixed and separate tracks | Desktop + microphone | Desktop | Microphone |
+
+One enabled input produces a single track. When both are disabled, Klipper captures no audio sources. OBS requires an audio encoder, so Klipper uses the `ffmpeg` executable to remove the silent track when each file closes. This copies the video without re-encoding and temporarily needs space for a second copy. If the copy fails, the original MP4 remains available.
+
+#### Output
+
+Use **Browse** or enter absolute paths, including paths starting with `~/`. Each directory and template is independent. Use `%CCYY`, `%MM`, `%DD`, `%hh`, `%mm` and `%ss` to insert date and time components. The preview updates as you type.
+
+Replay length ranges from 1 to 3600 seconds. The estimated memory usage depends on duration, bitrates and track count. The buffer size limit allows 25% headroom with a 16 MB minimum. Actual length depends on keyframes, available footage and encoded size.
 
 ## Troubleshooting
 

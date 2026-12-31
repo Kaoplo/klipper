@@ -1,0 +1,23 @@
+#pragma once
+#include "frontend/encoder_choice.h"
+#include "recording_engine/config/recording_config.h"
+#include <QWidget>
+class QComboBox;
+class QSpinBox;
+
+namespace klipper {
+class VideoSettings : public QWidget {
+    Q_OBJECT
+public:
+    VideoSettings(const RecordingConfig &config, const EncoderChoices &encoders);
+    void load(const RecordingConfig &config);
+    void apply(RecordingConfig &config) const;
+    bool valid() const;
+signals:
+    void changed();
+
+private:
+    QComboBox *resolution_, *encoder_, *audioRate_;
+    QSpinBox *fps_, *videoRate_;
+};
+} // namespace klipper

@@ -23,7 +23,7 @@ public:
 
     static std::vector<VideoOption> videoOptions();
     static obs_encoder_t *createVideoEncoder(const RecordingConfig &config);
-    static obs_encoder_t *createAudioEncoder(const RecordingConfig &config);
+    static obs_encoder_t *createAudioEncoder(const RecordingConfig &config, size_t mixer);
 };
 
-}
+} // namespace klipper

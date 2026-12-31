@@ -8,7 +8,8 @@
 #include <string>
 
 namespace klipper {
-    // contains all the configuration that the recording engine uses
+enum class AudioTrackMode { Single, Separate, MixedAndSeparate };
+
 struct RecordingConfig {
     // VIDEO
     uint32_t base_width = 0;
@@ -31,6 +32,8 @@ struct RecordingConfig {
     std::string desktop_audio_device_id = "default";
     std::string microphone_device_id = "default";
 
+    AudioTrackMode track_mode = AudioTrackMode::Single;
+
     // ENCODING
     std::string video_encoder_id = "obs_x264";
     int video_bitrate_kbps = 10000;
@@ -46,15 +49,14 @@ struct RecordingConfig {
 
     // OUTPUT
     // Filename template using the same OBS placeholders as the replay buffer.
-    std::string output_path = "./Rekording-%CCYY-%MM-%DD %hh-%mm-%ss.mp4";
+    std::string recording_directory = ".";
+    std::string recording_template = "Rekording-%CCYY-%MM-%DD %hh-%mm-%ss.mp4";
 
     // REPLAY BUFFER
     // shares encoder settings with recording
     std::string replay_buffer_directory = "./klipper_replays";
-    std::string replay_buffer_format = "Klip-%CCYY-%MM-%DD %hh-%mm-%ss";
-    std::string replay_buffer_extension = "mp4";
+    std::string replay_template = "Klip-%CCYY-%MM-%DD %hh-%mm-%ss.mp4";
     int replay_buffer_max_time_sec = 30;
-    int replay_buffer_max_size_mb = 500;
 
 #if defined(_WIN32)
     std::string plugin_bin_dir = "obs-plugins/64bit";
@@ -66,4 +68,4 @@ struct RecordingConfig {
 #endif
 };
 
-}
+} // namespace klipper

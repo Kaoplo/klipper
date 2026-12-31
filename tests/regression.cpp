@@ -5,6 +5,15 @@
 #include <QComboBox>
 #include <QPushButton>
 #include <QSpinBox>
+#include <QDialogButtonBox>
+#include <QButtonGroup>
+#include <QTabWidget>
+#include <QCheckBox>
+#include <QLineEdit>
+#include <QLabel>
+#include <QFormLayout>
+#include "frontend/settings/preferences.h"
+#include "recording_engine/audio/audio_routing.h"
 
 using namespace klipper;
 
@@ -17,7 +26,189 @@ private slots:
         QVERIFY(directory.isValid());
         config.plugin_bin_dir = directory.path().toStdString();
         config.replay_buffer_directory = config.plugin_bin_dir;
-        config.output_path = directory.filePath("test.mp4").toStdString();
+        config.recording_directory = config.plugin_bin_dir;
+        config.base_width = 2560;
+        config.base_height = 1440;
+    }
+
+    void outputHints() {
+        SettingsPopup dialog(config, {{"obs_x264", "x264 H.264 (CPU)"}});
+        for (auto name : {"recordingTemplate", "replayTemplate", "seconds"}) {
+            auto *field = dialog.findChild<QWidget *>(name);
+            QVERIFY(field);
+            auto *form = qobject_cast<QFormLayout *>(field->parentWidget()->layout());
+            QVERIFY(form);
+            auto *label = qobject_cast<QLabel *>(form->labelForField(field));
+            QVERIFY(label && label->text().contains("ⓘ"));
+            if (field->objectName() == "seconds")
+                QVERIFY(label->toolTip().contains("keyframe"));
+            else
+                for (auto token : {"%CCYY", "%MM", "%DD", "%hh", "%mm", "%ss"})
+                    QVERIFY(label->toolTip().contains(token));
+        }
+    }
+
+    void filenamePreviews() {
+        SettingsPopup dialog(defaultsFor({1920, 1080}), {{"obs_x264", "x264 H.264 (CPU)"}});
+        auto *tabs = dialog.findChild<QTabWidget *>();
+        tabs->setCurrentIndex(2);
+        // Some desktop styles only expand fields that explicitly request space.
+        for (auto *form : tabs->currentWidget()->findChildren<QFormLayout *>())
+            form->setFieldGrowthPolicy(QFormLayout::ExpandingFieldsGrow);
+        dialog.show();
+        for (const QString key : {"recording", "replay"}) {
+            auto *preview = dialog.findChild<QLabel *>(key + "Preview");
+            auto *pattern = dialog.findChild<QLineEdit *>(key + "Template");
+            QVERIFY(preview && pattern);
+            QVERIFY(preview->isVisible());
+            QVERIFY(preview->text().endsWith(".mp4"));
+            QVERIFY(!preview->text().contains('%'));
+            const int textWidth = preview->fontMetrics().horizontalAdvance(preview->text());
+            QTRY_VERIFY_WITH_TIMEOUT(preview->width() >= textWidth, 500);
+            pattern->setText("Custom-%CCYY.mp4");
+            QCOMPARE(preview->text(), previewFilename(pattern->text()));
+        }
+    }
+
+    void settingsTabs() {
+        auto initial = defaultsFor({2560, 1440});
+        SettingsPopup dialog(initial, {{"obs_x264", "x264 H.264 (CPU)"}});
+        dialog.setDevices(AudioCaptureSource::devices(false), AudioCaptureSource::devices(true));
+        auto *tabs = dialog.findChild<QTabWidget *>();
+        QCOMPARE(tabs->count(), 3);
+        auto *buttons = dialog.findChild<QDialogButtonBox *>();
+        auto *save = buttons->button(QDialogButtonBox::Save);
+        QVERIFY(save->isEnabled());
+        auto *mic = dialog.findChild<QComboBox *>("micDevice");
+        auto *toggle = dialog.findChild<QCheckBox *>("micEnabled");
+        auto *modes = dialog.findChild<QButtonGroup *>();
+        QVERIFY(!mic->isEnabled());
+        QVERIFY(!modes->button(2)->isEnabled());
+        toggle->click();
+        QVERIFY(mic->isEnabled());
+        mic->setCurrentIndex(1);
+        dialog.findChild<QComboBox *>("desktopDevice")->setCurrentIndex(1);
+        modes->button(2)->click();
+        auto *resolution = dialog.findChild<QComboBox *>("resolution");
+        resolution->setCurrentIndex(resolution->findData(QSize(1280, 720)));
+        auto *pattern = dialog.findChild<QLineEdit *>("replayTemplate");
+        pattern->setText("../bad.mp4");
+        QVERIFY(!save->isEnabled());
+        pattern->setText("Klip-%ss.mp4");
+        dialog.findChild<QSpinBox *>("seconds")->setValue(120);
+        dialog.findChild<QLineEdit *>("recordingDirectory")->setText("~/Movies");
+        QVERIFY(save->isEnabled());
+        QSignalSpy spy(&dialog, &SettingsPopup::configSaved);
+        save->click();
+        QCOMPARE(spy.size(), 1);
+        auto c = spy.first().first().value<RecordingConfig>();
+        QCOMPARE(c.output_width, 1280u);
+        QCOMPARE(c.output_height, 720u);
+        QCOMPARE(c.replay_buffer_max_time_sec, 120);
+        QCOMPARE(c.replay_template, "Klip-%ss.mp4");
+        QCOMPARE(c.recording_directory, QDir::home().filePath("Movies").toStdString());
+        QCOMPARE(c.track_mode, AudioTrackMode::MixedAndSeparate);
+        QCOMPARE(c.microphone_device_id, "usb");
+        QCOMPARE(c.desktop_audio_device_id, "speaker");
+        QVERIFY(c.capture_microphone);
+        SettingsPopup reset(c, {{"obs_x264", "x264 H.264 (CPU)"}});
+        auto *actions = reset.findChild<QDialogButtonBox *>();
+        actions->button(QDialogButtonBox::RestoreDefaults)->click();
+        QVERIFY(!reset.findChild<QCheckBox *>("micEnabled")->isChecked());
+        QCOMPARE(reset.findChild<QSpinBox *>("seconds")->value(), 30);
+        QCOMPARE(reset.findChild<QLineEdit *>("recordingTemplate")->text(),
+                 "Rekording-%CCYY-%MM-%DD %hh-%mm-%ss.mp4");
+        QCOMPARE(reset.findChild<QLineEdit *>("replayTemplate")->text(),
+                 "Klip-%CCYY-%MM-%DD %hh-%mm-%ss.mp4");
+        QVERIFY(reset.findChild<QLineEdit *>("replayDirectory")->text().endsWith("/Klipper/Replays"));
+    }
+
+    void preferences() {
+        QSettings::setPath(QSettings::NativeFormat, QSettings::UserScope, directory.path());
+        QSettings store("klipper", "klipper");
+        QVERIFY(store.fileName().startsWith(directory.path() + "/"));
+        EngineWorker worker;
+        auto requested = config;
+        requested.recording_directory = directory.filePath("Custom").toStdString();
+        requested.replay_buffer_directory = directory.filePath("Custom/Replays").toStdString();
+        requested.recording_template = "Movie %hh-%mm.mp4";
+        requested.replay_template = "Klip %ss.mp4";
+        requested.capture_microphone = true;
+        requested.microphone_device_id = "test mic";
+        requested.track_mode = AudioTrackMode::MixedAndSeparate;
+        requested.replay_buffer_max_time_sec = 76;
+        requested.audio_bitrate_kbps = 192;
+        requested.output_width = 1280;
+        requested.output_height = 720;
+        worker.initializeEngine(requested, true);
+        QVERIFY(QDir(directory.filePath("Custom/Replays")).exists());
+        const auto loaded = loadPreferences(config);
+        QCOMPARE(loaded.recording_directory, requested.recording_directory);
+        QCOMPARE(loaded.replay_buffer_directory, requested.replay_buffer_directory);
+        QCOMPARE(loaded.recording_template, requested.recording_template);
+        QCOMPARE(loaded.replay_template, requested.replay_template);
+        QCOMPARE(loaded.track_mode, requested.track_mode);
+        QCOMPARE(loaded.microphone_device_id, requested.microphone_device_id);
+        QCOMPARE(loaded.audio_bitrate_kbps, 192);
+        QCOMPARE(loaded.output_height, 720u);
+        auto unwritable = requested;
+        QTemporaryFile existingFile;
+        QVERIFY(existingFile.open());
+        unwritable.recording_directory = existingFile.fileName().toStdString();
+        worker.initializeEngine(unwritable, true);
+        QCOMPARE(loadPreferences(config).recording_directory, requested.recording_directory);
+        auto bad = requested;
+        bad.video_encoder_id = "invalid";
+        bad.replay_buffer_max_time_sec = 1;
+        worker.initializeEngine(bad, true);
+        QCOMPARE(loadPreferences(config).replay_buffer_max_time_sec, 76);
+        store.setValue("Replay/seconds", -5);
+        store.setValue("Recording/template", "../../bad.mp4");
+        QCOMPARE(loadPreferences(config).recording_template, config.recording_template);
+        QCOMPARE(loadPreferences(config).replay_buffer_max_time_sec, 30);
+        worker.shutdownEngine();
+    }
+
+    void audioRoutingAndOutput() {
+        auto c = config;
+        c.capture_desktop_audio = c.capture_microphone = true;
+        RecordingEngine engine;
+        const auto check = [&](AudioTrackMode mode, std::vector<unsigned> masks, unsigned count) {
+            fake::mixers.clear();
+            fake::attached.clear();
+            fake::mixerMasks.clear();
+            c.track_mode = mode;
+            QVERIFY(engine.initialize(c));
+            QCOMPARE(fake::mixerMasks, masks);
+            QCOMPARE(fake::mixers.size(), count);
+            QCOMPARE(fake::attached.size(), 2 * count);
+            for (unsigned i = 0; i < count; ++i) {
+                QCOMPARE(fake::mixers[i], i);
+                QCOMPARE(fake::attached[i], i);
+                QCOMPARE(fake::attached[i + count], i);
+            }
+            engine.shutdown();
+            QCOMPARE(fake::live, 0);
+        };
+        check(AudioTrackMode::Single, {1, 1}, 1);
+        check(AudioTrackMode::Separate, {1, 2}, 2);
+        check(AudioTrackMode::MixedAndSeparate, {3, 5}, 3);
+        c.capture_desktop_audio = false;
+        check(AudioTrackMode::MixedAndSeparate, {1}, 1);
+        c.capture_microphone = false;
+        QCOMPARE(audioRouting(c).tracks, 0u);
+        check(AudioTrackMode::MixedAndSeparate, {}, 1);
+        c.replay_buffer_max_time_sec = 600;
+        QVERIFY(replayLimitMB(c) > 750);
+        QVERIFY(!validTemplate("test.mkv"));
+        QVERIFY(!validTemplate("test-%bad.mp4"));
+        QVERIFY(!previewFilename("Klip-%CCYY-%MM-%DD %hh-%mm-%ss.mp4").contains('%'));
+        QCOMPARE(defaultsFor({1280, 720}).output_width, 1280u);
+        QVERIFY(resolutions({3440, 1440}).contains(QSize(2580, 1080)));
+        for (auto size : resolutions({1365, 767})) {
+            QVERIFY(size.width() <= 1365 && size.height() <= 767);
+            QVERIFY(!(size.width() % 2 || size.height() % 2));
+        }
     }
 
     void settings() {
@@ -26,10 +217,8 @@ private slots:
             SettingsPopup dialog(config, {{"other", "Other"}, {"obs_x264", "x264 H.264 (CPU)"}});
             QSignalSpy spy(&dialog, &SettingsPopup::configSaved);
             if (!enabled)
-                dialog.findChild<QSpinBox *>()->setValue(30);
-            for (auto *button : dialog.findChildren<QPushButton *>())
-                if (button->text().startsWith("Save"))
-                    button->click();
+                dialog.findChild<QSpinBox *>("fps")->setValue(30);
+            dialog.findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Save)->click();
             QCOMPARE(spy.size(), 1);
             auto result = spy.first().first().value<RecordingConfig>();
             QCOMPARE(result.capture_microphone, enabled);
@@ -38,16 +227,17 @@ private slots:
         }
         SettingsPopup dialog(config, {});
         QSignalSpy spy(&dialog, &SettingsPopup::configSaved);
-        for (auto *button : dialog.findChildren<QPushButton *>())
-            button->click();
+        dialog.findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Cancel)->click();
         QVERIFY(spy.isEmpty());
         QCOMPARE(dialog.result(), int(QDialog::Rejected));
     }
 
     void encoderChoices() {
-        fake::registered = {"obs_x264", "ffmpeg_vaapi", "ffmpeg_svt_av1", "ffmpeg_aom_av1",
-                            "ffmpeg_vaapi_tex", "hevc_ffmpeg_vaapi", "obs_nvenc_h264_tex",
-                            "ffmpeg_hevc_nvenc", "av1_ffmpeg_vaapi", "unknown"};
+        fake::registered = {"obs_x264",           "ffmpeg_vaapi",
+                            "ffmpeg_svt_av1",     "ffmpeg_aom_av1",
+                            "ffmpeg_vaapi_tex",   "hevc_ffmpeg_vaapi",
+                            "obs_nvenc_h264_tex", "ffmpeg_hevc_nvenc",
+                            "av1_ffmpeg_vaapi",   "unknown"};
         EngineWorker worker;
         EncoderChoices choices;
         connect(&worker, &EngineWorker::configured, this,
@@ -65,15 +255,13 @@ private slots:
         SettingsPopup dialog(config, choices);
         QSignalSpy spy(&dialog, &SettingsPopup::configSaved);
         for (auto *combo : dialog.findChildren<QComboBox *>()) {
-            if (!combo->isEnabled())
+            if (combo->objectName() != "videoEncoder")
                 continue;
             QCOMPARE(combo->currentText(), "x264 H.264 (CPU)");
             combo->setCurrentIndex(2);
             QCOMPARE(combo->currentText(), "VA-API H.264 (GPU)");
         }
-        for (auto *button : dialog.findChildren<QPushButton *>())
-            if (button->text().startsWith("Save"))
-                button->click();
+        dialog.findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Save)->click();
         QCOMPARE(spy.size(), 1);
         QCOMPARE(spy.first().first().value<RecordingConfig>().video_encoder_id, "ffmpeg_vaapi_tex");
         worker.shutdownEngine();

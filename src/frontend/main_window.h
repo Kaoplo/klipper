@@ -23,7 +23,7 @@ public:
     ~MainWindow() override;
 
 private:
-    void initialize(const RecordingConfig &config);
+    void initialize(const RecordingConfig &config, bool persist = false);
     void send(Command command);
     void render();
     EngineState state_;
@@ -32,7 +32,7 @@ private:
     void setupUi();
     void setupShortcuts();
     void showAbout();
-    RecordingConfig current_config_;
+    RecordingConfig current_config_, defaults_;
 
     QThread worker_thread_;
     EngineWorker *worker_ = nullptr;

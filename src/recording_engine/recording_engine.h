@@ -18,18 +18,9 @@ namespace klipper {
 // need. Everything else under recording_engine/ is an implementation
 // detail this class wires together.
 //
-// Recording and the replay buffer are independent states that can run
-// at the same time: initialize() creates ONE video/audio encoder pair
-// and attaches it to BOTH a RecordingOutput and a ReplayBufferOutput.
-// libobs lets multiple outputs share the same obs_encoder_t - each
-// just receives a copy of the same encoded packet stream - so running
-// both simultaneously doesn't cost a second encode pass. If you ever
-// need the replay buffer at different quality settings than the main
-// recording, that assumption breaks and each would need its own
-// encoder pair instead.
-//
+// Both outputs share one video encoder and one AAC encoder per audio track.
 //   RecordingConfig config;
-//   config.output_path = "...";       // whatever the UI collected
+//   config.recording_directory = "...";       // whatever the UI collected
 //   RecordingEngine engine;
 //   engine.initialize(config);
 //   engine.startRecording();
@@ -72,7 +63,7 @@ public:
     bool microphoneAvailable() const { return mic_source_ != nullptr; }
     std::optional<int> takeRecordingStop();
     std::optional<int> takeReplayStop();
-    bool takeSaved() { return replay_output_ && replay_output_->events().takeSaved(); }
+    std::optional<bool> takeSaved();
 
 private:
     bool setup();
@@ -82,7 +73,7 @@ private:
 
     obs_source_t *capture_source_ = nullptr;
     obs_encoder_t *video_encoder_ = nullptr;
-    obs_encoder_t *audio_encoder_ = nullptr;
+    std::vector<obs_encoder_t *> audio_encoders_;
 
     obs_source_t *desktop_audio_source_ = nullptr;
     obs_source_t *mic_source_ = nullptr;
@@ -90,6 +81,7 @@ private:
     std::unique_ptr<RecordingOutput> file_output_;
     std::unique_ptr<ReplayBufferOutput> replay_output_;
 
+    std::string recording_path_;
     bool recording_ = false;
     bool replay_active_ = false;
 };
