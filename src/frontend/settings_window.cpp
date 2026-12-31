@@ -1,5 +1,6 @@
 #include "frontend/settings_window.h"
 #include "settings/audio_settings.h"
+#include "settings/shortcut_settings.h"
 #include "settings/video_settings.h"
 #include "settings/output_settings.h"
 #include "settings/preferences.h"
@@ -9,7 +10,8 @@
 #include <QVBoxLayout>
 
 namespace klipper {
-SettingsPopup::SettingsPopup(const RecordingConfig &config, const EncoderChoices &encoders, QWidget *parent)
+SettingsPopup::SettingsPopup(const RecordingConfig &config, const EncoderChoices &encoders, QWidget *parent,
+                             GlobalShortcuts *shortcuts)
     : QDialog(parent), config_(config) {
     setWindowTitle("Settings");
     resize(580, 510);
@@ -22,6 +24,7 @@ SettingsPopup::SettingsPopup(const RecordingConfig &config, const EncoderChoices
     tabs->addTab(video_, "Video");
     tabs->addTab(audio_, "Audio");
     tabs->addTab(output_, "Output");
+    tabs->addTab(new ShortcutSettings(shortcuts), "Shortcuts");
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel |
                                          QDialogButtonBox::RestoreDefaults);
     layout->addWidget(buttons);

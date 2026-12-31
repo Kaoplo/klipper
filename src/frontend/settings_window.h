@@ -5,6 +5,7 @@
 #include "recording_engine/capture/audio_capture_source.h"
 
 namespace klipper {
+class GlobalShortcuts;
 class VideoSettings;
 class AudioSettings;
 class OutputSettings;
@@ -12,7 +13,8 @@ class OutputSettings;
 class SettingsPopup : public QDialog {
     Q_OBJECT
 public:
-    SettingsPopup(const RecordingConfig &config, const EncoderChoices &encoders, QWidget *parent = nullptr);
+    SettingsPopup(const RecordingConfig &config, const EncoderChoices &encoders, QWidget *parent = nullptr,
+                  GlobalShortcuts *shortcuts = nullptr);
     void setScreenCapture(bool pipeWire, bool hasSelection);
     void setDevices(const AudioDevices &desktop, const AudioDevices &microphones);
 signals:

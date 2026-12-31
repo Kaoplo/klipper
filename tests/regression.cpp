@@ -184,7 +184,8 @@ private slots:
         SettingsPopup dialog(initial, {{"obs_x264", "x264 H.264 (CPU)"}});
         dialog.setDevices(AudioCaptureSource::devices(false), AudioCaptureSource::devices(true));
         auto *tabs = dialog.findChild<QTabWidget *>();
-        QCOMPARE(tabs->count(), 3);
+        QCOMPARE(tabs->count(), 4);
+        QCOMPARE(tabs->tabText(3), "Shortcuts");
         auto *buttons = dialog.findChild<QDialogButtonBox *>();
         auto *save = buttons->button(QDialogButtonBox::Save);
         QVERIFY(save->isEnabled());

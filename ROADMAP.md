@@ -23,6 +23,7 @@ Implemented the improvement plan from the [codebase analysis](docs/analysis.md).
 - [x] Use the primary monitor's resolution as the capture size and let users select a lower output resolution to downscale recordings.
 - [x] Save device choices, track mode, video settings, output paths and replay length across launches.
 - [x] Remember the PipeWire screen selection using the desktop portal restore token where supported.
+- [x] Support global shortcuts for recording, saving clips and toggling instant replay through the desktop portal.
 
 #### Multitrack audio
 
@@ -41,15 +42,15 @@ Implemented the improvement plan from the [codebase analysis](docs/analysis.md).
 
 ### Planned
 
-#### Global shortcuts
+#### Portable distribution
 
-- [ ] Let users start and stop recording, toggle the replay buffer and save clips while another application has focus.
+- [ ] Evaluate AppImage for Linux and equivalent formats for other platforms. Test OBS helpers, plugins, desktop integration and shortcut registration on a clean system.
 
 ## Longer-term ideas
 
 ### In-game controls and playback
 
-- Explore an in-game overlay for Klipper.
+- Show a brief in-game overlay when recording or instant replay starts or stops, or when a clip is saved.
 - Let users watch a clip immediately after saving it to review what just happened.
 - Investigate whether a Monado overlay could bring Klipper controls into VR.
 

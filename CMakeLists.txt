@@ -32,7 +32,7 @@ if(NOT WIN32)
     pkg_check_modules(GLIB REQUIRED glib-2.0)
 endif()
 
-find_package(Qt6 REQUIRED COMPONENTS Widgets)
+find_package(Qt6 REQUIRED COMPONENTS Widgets DBus)
 
 
 find_path(OBS_INCLUDE_DIR obs/obs.h REQUIRED)
@@ -93,7 +93,11 @@ if(NOT WIN32)
     target_link_libraries(recording_engine PUBLIC ${GLIB_LIBRARIES})
 endif()
 
+qt_add_resources(LAUNCHER_RESOURCE assets/launcher.qrc)
 set(SETTINGS_SOURCES
+    ${LAUNCHER_RESOURCE}
+    src/frontend/shortcuts/global_shortcuts.cpp
+    src/frontend/settings/shortcut_settings.cpp
     src/frontend/settings_window.cpp
     src/frontend/settings/video_settings.cpp
     src/frontend/settings/audio_settings.cpp
@@ -110,7 +114,7 @@ add_executable(klipper-gui
         ${SETTINGS_SOURCES}
         src/frontend/settings_window.h
 )
-target_link_libraries(klipper-gui PRIVATE recording_engine Qt6::Widgets)
+target_link_libraries(klipper-gui PRIVATE recording_engine Qt6::Widgets Qt6::DBus)
 add_dependencies(klipper-gui klipper_build_info)
 target_include_directories(klipper-gui PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 
@@ -135,6 +139,9 @@ endfunction()
 bundle_obs_helper(obs-ffmpeg-mux "${OBS_FFMPEG_MUX_EXECUTABLE}")
 bundle_obs_helper(obs-nvenc-test "${OBS_NVENC_TEST}")
 install(TARGETS klipper-gui RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
+install(FILES assets/hu.pawz.klipper.desktop DESTINATION "${CMAKE_INSTALL_DATADIR}/applications")
+install(FILES assets/512.png DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/512x512/apps"
+        RENAME hu.pawz.klipper.png)
 
 if(BUILD_TESTING AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
     find_package(Qt6 REQUIRED COMPONENTS Test)
@@ -144,7 +151,21 @@ if(BUILD_TESTING AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
         ${SETTINGS_SOURCES}
         src/frontend/engine_worker.cpp
     )
-    target_link_libraries(klipper-tests PRIVATE recording_engine Qt6::Widgets Qt6::Test)
+    target_link_libraries(klipper-tests PRIVATE recording_engine Qt6::Widgets Qt6::DBus Qt6::Test)
     add_test(NAME regression COMMAND klipper-tests)
     set_tests_properties(regression PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 30)
+
+    find_program(DBUS_RUN_SESSION dbus-run-session)
+    if(DBUS_RUN_SESSION)
+        add_executable(klipper-shortcut-tests
+            tests/shortcuts.cpp
+            ${LAUNCHER_RESOURCE}
+            src/frontend/shortcuts/global_shortcuts.cpp
+            src/frontend/settings/shortcut_settings.cpp
+        )
+        target_include_directories(klipper-shortcut-tests PRIVATE src)
+        target_link_libraries(klipper-shortcut-tests PRIVATE Qt6::Widgets Qt6::DBus Qt6::Test)
+        add_test(NAME shortcuts COMMAND "${DBUS_RUN_SESSION}" -- $<TARGET_FILE:klipper-shortcut-tests>)
+        set_tests_properties(shortcuts PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen" TIMEOUT 30)
+    endif()
 endif()

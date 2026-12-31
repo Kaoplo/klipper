@@ -15,10 +15,12 @@
 #include <QMetaObject>
 #include <QPushButton>
 #include <QShortcut>
+#include <QApplication>
 #include <QVBoxLayout>
 #include <QWidget>
 #include <QIcon>
 
+#include "shortcuts/global_shortcuts.h"
 #include "settings_window.h"
 #include "settings/preferences.h"
 
@@ -107,7 +109,7 @@ void MainWindow::setupUi() {
             initialize(state_.initialized ? current_config_ : defaults_, false, state_.pipeWire);
             return;
         }
-        SettingsPopup dialog(current_config_, encoders_, this);
+        SettingsPopup dialog(current_config_, encoders_, this, shortcuts_);
         dialog.setScreenCapture(state_.pipeWire, state_.hasSelection);
         connect(worker_, &EngineWorker::stateChanged, &dialog, [&dialog](const EngineState &state) {
             dialog.setScreenCapture(state.pipeWire, state.hasSelection);
@@ -115,7 +117,10 @@ void MainWindow::setupUi() {
         connect(worker_, &EngineWorker::devicesAvailable, &dialog, &SettingsPopup::setDevices);
         QMetaObject::invokeMethod(worker_, &EngineWorker::refreshDevices, Qt::QueuedConnection);
         connect(&dialog, &SettingsPopup::configSaved, this,
-                [this](const RecordingConfig &c, bool selectScreen) { initialize(c, true, selectScreen); });
+                [this](const RecordingConfig &c, bool selectScreen) {
+                    if (selectScreen || preferenceValues(c) != preferenceValues(current_config_))
+                        initialize(c, true, selectScreen);
+                });
         dialog.exec();
     });
     layout->addWidget(open_settings_);
@@ -124,7 +129,7 @@ void MainWindow::setupUi() {
     connect(about_button, &QPushButton::clicked, this, &MainWindow::showAbout);
     layout->addWidget(about_button);
 
-    QIcon appIcon("../assets/512.png");
+    QIcon appIcon = QIcon::fromTheme(desktopId, QIcon("../assets/512.png"));
     setWindowIcon(appIcon);
     setCentralWidget(central);
     resize(320, 180);
@@ -150,17 +155,25 @@ void MainWindow::showAbout() {
 }
 
 void MainWindow::setupShortcuts() {
-    // In-app only - fire while THIS window has focus. Not useful for
-    // "hotkey while a fullscreen game has focus"; that needs the
-    // GlobalShortcuts xdg-desktop-portal instead (see README).
-    auto *record_shortcut = new QShortcut(QKeySequence("Ctrl+Alt+R"), this);
-    connect(record_shortcut, &QShortcut::activated, record_button_, &QPushButton::click);
-
-    auto *replay_shortcut = new QShortcut(QKeySequence("Ctrl+Alt+B"), this);
-    connect(replay_shortcut, &QShortcut::activated, replay_button_, &QPushButton::click);
-
-    auto *clip_shortcut = new QShortcut(QKeySequence("Ctrl+Alt+S"), this);
-    connect(clip_shortcut, &QShortcut::activated, save_clip_button_, &QPushButton::click);
+    shortcuts_ = new GlobalShortcuts(this);
+    const QMap<QString, QPushButton *> buttons{{"toggle-recording", record_button_},
+                                               {"save-clip", save_clip_button_},
+                                               {"toggle-replay", replay_button_}};
+    for (auto action : shortcutActions) {
+        auto *local = new QShortcut(QKeySequence(action.keys), this);
+        local->setAutoRepeat(false);
+        connect(local, &QShortcut::activated, buttons.value(action.id), &QPushButton::click);
+        connect(shortcuts_, &GlobalShortcuts::changed, this, [this, local, action] {
+            local->setEnabled(shortcuts_->binding(action.id).isEmpty());
+        });
+    }
+    connect(shortcuts_, &GlobalShortcuts::activated, this, [buttons](const QString &id) {
+        if (QApplication::activeModalWidget())
+            return;
+        if (auto *button = buttons.value(id))
+            button->click();
+    });
+    shortcuts_->start();
 }
 
 void MainWindow::render() {
