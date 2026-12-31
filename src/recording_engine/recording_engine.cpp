@@ -42,11 +42,11 @@ RecordingEngine::~RecordingEngine() {
     shutdown();
 }
 
-bool RecordingEngine::initialize(const RecordingConfig &config) {
+bool RecordingEngine::initialize(const RecordingConfig &config, const std::string &restoreToken) {
     shutdown();
     config_ = config;
     try {
-        if (setup())
+        if (setup(restoreToken))
             return true;
     } catch (const std::exception &error) {
         std::cerr << "Recording setup failed: " << error.what() << '\n';
@@ -91,18 +91,11 @@ bool RecordingEngine::setupVideoEncoder() {
     return false;
 }
 
-bool RecordingEngine::setup() {
+bool RecordingEngine::setup(const std::string &restoreToken) {
 
     if (!context_.initialize(config_)) {
         return false;
     }
-
-    capture_source_ = CaptureSource::createScreenCapture(config_.preferred_capture_source_id);
-    if (!capture_source_) {
-        std::cerr << "failed to create capture source\n";
-        return false;
-    }
-    obs_set_output_source(0, capture_source_);
 
     const auto routing = audioRouting(config_);
     // A silent compatibility track is removed when video-only files close.
@@ -125,6 +118,14 @@ bool RecordingEngine::setup() {
         std::cerr << "failed to create replay buffer output\n";
         return false;
     }
+
+    // Avoid starting a portal request until both outputs are configured.
+    capture_source_ = CaptureSource::createScreenCapture(config_.preferred_capture_source_id, restoreToken);
+    if (!capture_source_) {
+        std::cerr << "failed to create capture source\n";
+        return false;
+    }
+    obs_set_output_source(0, capture_source_);
 
     if (config_.capture_desktop_audio) {
         desktop_audio_source_ = AudioCaptureSource::createDesktopAudio(config_.desktop_audio_device_id);
@@ -193,6 +194,14 @@ void RecordingEngine::shutdown() {
     }
 
     context_.shutdown();
+}
+
+bool RecordingEngine::usesPipeWire() const {
+    return capture_source_ && CaptureSource::isPipeWire(obs_source_get_id(capture_source_));
+}
+
+std::string RecordingEngine::screenRestoreToken() const {
+    return usesPipeWire() ? CaptureSource::restoreToken(capture_source_) : std::string{};
 }
 
 bool RecordingEngine::captureReady() const {

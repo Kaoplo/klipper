@@ -141,6 +141,16 @@ Recording filenames use OBS date/time placeholders, for example `Rekording-2026-
 
 Stop recording and replay buffering before opening **Settings**. **Save** checks that the directories are writable and restarts the engine. You may need to approve screen sharing again. Klipper stores successfully applied preferences using QSettings, normally in `~/.config/klipper/klipper.conf`. If initialization fails, it tries the previous settings. **Retry with Defaults** can recover from a failed launch. **Restore Defaults** changes the dialog only until you save.
 
+#### Screen selection on Wayland
+
+With PipeWire capture, **Settings → Video → Screen Capture** offers three controls.
+
+- **Remember screen selection** is enabled by default. Klipper asks the desktop portal to reuse the previous selection at startup and when applying settings. Your desktop may still ask for confirmation.
+- **Select Screen** requests a fresh selection when you click **Save**. Leave remembering enabled to keep the new selection.
+- **Forget Selection** turns off remembering and removes Klipper's local token on **Save**. It does not revoke permissions in your desktop settings. **Cancel** discards pending changes.
+
+If the portal returns a restore token, Klipper stores it in the owner-only QSettings file under `Capture/restoreToken`. The token is plaintext. Redact it before sharing the file. Klipper discards a submitted token and saves a replacement when the portal issues one. If sharing is cancelled, use **Retry Capture** to request a fresh selection. X11 capture does not use these controls.
+
 #### Video
 
 The primary display sets the base resolution. Select a smaller output size to downscale while keeping the aspect ratio, with dimensions rounded to even pixels. Frame rate, video bitrate and per-track audio bitrate apply to both outputs.
@@ -245,7 +255,7 @@ ctest --test-dir build --output-on-failure
 
 The tests use Qt's offscreen platform, simulated devices and real libobs signal and procedure handlers. They exercise configuration, cleanup after partial startup, retries, concurrent output controls and asynchronous clip saves. Use a graphical session to check the actual media:
 
-1. Deny screen sharing, check the start controls stay disabled, then retry and approve.
+1. Deny screen sharing, check the start controls stay disabled, then retry and approve. On a Wayland portal that supports restoration, allow the selection to be remembered. Restart twice and change bitrate to check token rotation. Test **Select Screen** and **Forget Selection**, then confirm the portal asks again with remembering disabled.
 2. Start and stop two recordings; confirm distinct files and playable video/audio.
 3. Start the replay buffer, save a clip, and verify the resulting file after writing completes.
 4. Record while the replay buffer runs and confirm both outputs work.

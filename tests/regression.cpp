@@ -24,11 +24,120 @@ class Regression : public QObject {
 private slots:
     void initTestCase() {
         QVERIFY(directory.isValid());
+        QSettings::setPath(QSettings::NativeFormat, QSettings::UserScope, directory.path());
         config.plugin_bin_dir = directory.path().toStdString();
         config.replay_buffer_directory = config.plugin_bin_dir;
         config.recording_directory = config.plugin_bin_dir;
         config.base_width = 2560;
         config.base_height = 1440;
+    }
+
+    void screenSelection() {
+        QSettings preferences("klipper", "klipper");
+        QVERIFY(preferences.fileName().startsWith(directory.path() + "/"));
+        auto c = config;
+        QVERIFY(loadPreferences(c).remember_screen);
+        EngineWorker worker;
+        EngineState state;
+        connect(&worker, &EngineWorker::stateChanged, this, [&](EngineState next) { state = next; });
+        worker.initializeEngine(c);
+        QVERIFY(state.pipeWire && !state.hasSelection);
+        QVERIFY(fake::suppliedToken.empty());
+        fake::ready = true;
+        QTRY_VERIFY(state.ready);
+        QVERIFY(!state.hasSelection);
+        fake::portalToken = "first";
+        QTRY_VERIFY(state.hasSelection);
+        QCOMPARE(loadRestoreToken(), "first");
+        const auto exposed = QFile::ReadGroup | QFile::WriteGroup | QFile::ReadOther | QFile::WriteOther;
+        QVERIFY(!(QFile::permissions(preferences.fileName()) & exposed));
+        // Reconfiguration checks the source again even before the next timer tick.
+        fake::portalToken = "second";
+        worker.initializeEngine(c, true);
+        QCOMPARE(fake::suppliedToken, "second");
+        QVERIFY(loadRestoreToken().empty());
+        QVERIFY(!state.hasSelection);
+        fake::portalToken = "third";
+        QTRY_COMPARE(loadRestoreToken(), std::string("third"));
+        QVERIFY(savePreferences(c));
+        QCOMPARE(loadRestoreToken(), "third");
+        fake::portalToken = "on-close";
+        worker.shutdownEngine();
+        QCOMPARE(loadRestoreToken(), "on-close");
+
+        worker.initializeEngine(c);
+        QCOMPARE(fake::suppliedToken, "on-close");
+        worker.initializeEngine(c, true, true);
+        QVERIFY(fake::suppliedToken.empty());
+        fake::portalToken = "new-selection";
+        QTRY_COMPARE(loadRestoreToken(), std::string("new-selection"));
+        c.remember_screen = false;
+        worker.initializeEngine(c, true);
+        QVERIFY(fake::suppliedToken.empty());
+        QVERIFY(!loadPreferences(config).remember_screen);
+        fake::portalToken = "ignore";
+        worker.shutdownEngine();
+        QVERIFY(loadRestoreToken().empty());
+        QVERIFY(savePreferences(config));
+        fake::ready = false;
+    }
+
+    void retryAndFallback() {
+        EngineWorker worker;
+        EngineState state;
+        connect(&worker, &EngineWorker::stateChanged, this, [&](EngineState next) { state = next; });
+        QVERIFY(storeRestoreToken("expired"));
+        worker.initializeEngine(config);
+        QCOMPARE(fake::suppliedToken, "expired");
+        const int before = fake::screenRequests;
+        QTest::qWait(250);
+        QCOMPARE(fake::screenRequests, before);
+        QVERIFY(!state.ready);
+        QVERIFY(loadRestoreToken().empty());
+        worker.initializeEngine(config, false, true);
+        QVERIFY(fake::suppliedToken.empty());
+        worker.shutdownEngine();
+
+        QVERIFY(storeRestoreToken("wayland"));
+        fake::pipeWireAvailable = false;
+        worker.initializeEngine(config);
+        QVERIFY(!state.pipeWire);
+        QVERIFY(fake::suppliedToken.empty());
+        fake::portalToken = "ignored";
+        worker.shutdownEngine();
+        QCOMPARE(loadRestoreToken(), "wayland");
+        fake::pipeWireAvailable = true;
+        QVERIFY(storeRestoreToken({}));
+    }
+
+    void screenControls() {
+        SettingsPopup dialog(config, {{"obs_x264", "x264 H.264 (CPU)"}});
+        auto *remember = dialog.findChild<QCheckBox *>("rememberScreen");
+        auto *select = dialog.findChild<QPushButton *>("selectScreen");
+        auto *forget = dialog.findChild<QPushButton *>("forgetSelection");
+        QVERIFY(remember && select && forget);
+        QVERIFY(!remember->isVisibleTo(&dialog));
+        dialog.setScreenCapture(true, false);
+        QVERIFY(remember->isVisibleTo(&dialog) && remember->isChecked());
+        QVERIFY(!forget->isEnabled());
+        QSignalSpy spy(&dialog, &SettingsPopup::configSaved);
+        select->click();
+        QVERIFY(select->isChecked() && remember->isChecked());
+        dialog.setScreenCapture(true, true);
+        forget->click();
+        QVERIFY(!remember->isChecked());
+        QVERIFY(spy.isEmpty());
+        dialog.findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Save)->click();
+        QCOMPARE(spy.size(), 1);
+        QVERIFY(!spy.first().first().value<RecordingConfig>().remember_screen);
+        QVERIFY(spy.first().at(1).toBool());
+
+        SettingsPopup cancelled(config, {{"obs_x264", "x264 H.264 (CPU)"}});
+        cancelled.setScreenCapture(true, true);
+        QSignalSpy discarded(&cancelled, &SettingsPopup::configSaved);
+        cancelled.findChild<QPushButton *>("forgetSelection")->click();
+        cancelled.reject();
+        QVERIFY(discarded.isEmpty());
     }
 
     void outputHints() {
@@ -124,7 +233,6 @@ private slots:
     }
 
     void preferences() {
-        QSettings::setPath(QSettings::NativeFormat, QSettings::UserScope, directory.path());
         QSettings store("klipper", "klipper");
         QVERIFY(store.fileName().startsWith(directory.path() + "/"));
         EngineWorker worker;

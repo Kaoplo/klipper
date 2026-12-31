@@ -30,7 +30,7 @@ SettingsPopup::SettingsPopup(const RecordingConfig &config, const EncoderChoices
     connect(buttons, &QDialogButtonBox::accepted, this, [this] {
         updateForm();
         if (save_->isEnabled()) {
-            emit configSaved(config_);
+            emit configSaved(config_, video_->selectScreenRequested());
             accept();
         }
     });
@@ -42,6 +42,10 @@ SettingsPopup::SettingsPopup(const RecordingConfig &config, const EncoderChoices
     connect(audio_, &AudioSettings::changed, this, &SettingsPopup::updateForm);
     connect(output_, &OutputSettings::changed, this, &SettingsPopup::updateForm);
 }
+void SettingsPopup::setScreenCapture(bool pipeWire, bool hasSelection) {
+    video_->setScreenCapture(pipeWire, hasSelection);
+}
+
 void SettingsPopup::setDevices(const AudioDevices &desktop, const AudioDevices &microphones) {
     audio_->setDevices(desktop, microphones);
 }

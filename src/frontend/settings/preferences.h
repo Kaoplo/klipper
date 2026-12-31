@@ -7,6 +7,8 @@
 namespace klipper {
 QList<QSize> resolutions(QSize native);
 RecordingConfig defaultsFor(QSize native);
+std::string loadRestoreToken();
+bool storeRestoreToken(const std::string &token);
 RecordingConfig loadPreferences(const RecordingConfig &defaults);
 bool savePreferences(const RecordingConfig &config);
 QString expandDirectory(QString path);

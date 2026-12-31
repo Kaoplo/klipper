@@ -41,6 +41,7 @@ struct RecordingConfig {
     int audio_bitrate_kbps = 128;
 
     // CAPTURE
+    bool remember_screen = true;
 #if defined(_WIN32)
     std::string preferred_capture_source_id = "monitor_capture";
 #else

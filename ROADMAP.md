@@ -22,6 +22,7 @@ Implemented the improvement plan from the [codebase analysis](docs/analysis.md).
 - [x] Let users choose the recording directory and customize filenames using the same template syntax as replay clips.
 - [x] Use the primary monitor's resolution as the capture size and let users select a lower output resolution to downscale recordings.
 - [x] Save device choices, track mode, video settings, output paths and replay length across launches.
+- [x] Remember the PipeWire screen selection using the desktop portal restore token where supported.
 
 #### Multitrack audio
 
@@ -39,10 +40,6 @@ Implemented the improvement plan from the [codebase analysis](docs/analysis.md).
 - [ ] **Video encoding** — Test encoder selection for H.264, HEVC and AV1, including NVIDIA NVENC on supported hardware.
 
 ### Planned
-
-#### Recording and screen capture
-
-- [ ] Remember the user's PipeWire screen selection between sessions using a desktop portal restore token where supported.
 
 #### Global shortcuts
 

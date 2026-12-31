@@ -37,7 +37,9 @@ public:
     ~RecordingEngine();
 
     // Capture permission and source dimensions may still be pending on success.
-    bool initialize(const RecordingConfig &config);
+    bool initialize(const RecordingConfig &config, const std::string &restoreToken = {});
+    bool usesPipeWire() const;
+    std::string screenRestoreToken() const;
 
     // Releases everything and shuts libobs down.
     // safe to call even if initizalize partially or fully failed.
@@ -66,7 +68,7 @@ public:
     std::optional<bool> takeSaved();
 
 private:
-    bool setup();
+    bool setup(const std::string &restoreToken);
     bool setupVideoEncoder();
     RecordingConfig config_;
     ObsContext context_;
