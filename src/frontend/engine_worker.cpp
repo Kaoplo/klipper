@@ -23,7 +23,22 @@ void EngineWorker::refreshDevices() {
         emit devicesAvailable(AudioCaptureSource::devices(false), AudioCaptureSource::devices(true));
 }
 
-void EngineWorker::initializeEngine(const RecordingConfig &config, bool persist) {
+bool EngineWorker::syncSelection() {
+    if (!state_.pipeWire || !current_config_.remember_screen)
+        return false;
+    // The plugin updates its settings asynchronously, after OBS signals save.
+    auto token = engine_.screenRestoreToken();
+    if (token == observedToken_)
+        return false;
+    observedToken_ = token;
+    const bool saved = storeRestoreToken(token);
+    state_.hasSelection = saved && !token.empty();
+    if (!saved)
+        state_.message = "Could not update the screen selection. Check settings file permissions.";
+    return true;
+}
+
+void EngineWorker::initializeEngine(const RecordingConfig &config, bool persist, bool selectScreen) {
     if (state_.busy()) {
         state_.message = "Stop both outputs before applying settings.";
         finish();
@@ -47,11 +62,12 @@ void EngineWorker::initializeEngine(const RecordingConfig &config, bool persist)
 
     const bool restore = state_.initialized;
     shutdownEngine();
-    if (engine_.initialize(config)) {
+    auto token = config.remember_screen && !selectScreen ? loadRestoreToken() : std::string{};
+    if (engine_.initialize(config, token)) {
         current_config_ = config;
         if (persist && !savePreferences(config))
             state_.message = "Settings applied, but could not be saved to disk.";
-    } else if (restore && engine_.initialize(current_config_)) {
+    } else if (restore && engine_.initialize(current_config_, token)) {
         state_.message = "Could not apply settings. Previous settings restored.";
     } else {
         state_.message = "Startup failed. Check OBS plugins and console, then retry.";
@@ -69,6 +85,15 @@ void EngineWorker::initializeEngine(const RecordingConfig &config, bool persist)
         encoders.prepend({EncoderFactory::automatic, "Automatic (H.264)"});
     emit configured(current_config_, encoders);
     state_.initialized = true;
+    state_.pipeWire = engine_.usesPipeWire();
+    if (state_.pipeWire) {
+        // Treat a submitted token as spent, even if the portal is cancelled.
+        // OBS initially echoes the input in its settings. Only save a replacement.
+        observedToken_ = token;
+        if ((!token.empty() || selectScreen) && !storeRestoreToken({}))
+            state_.message = "Could not clear the screen selection. Check settings file permissions.";
+        syncSelection();
+    }
     state_.ready = engine_.captureReady();
     if (current_config_.capture_desktop_audio && !engine_.desktopAvailable())
         state_.audio = "Desktop audio unavailable.";
@@ -120,7 +145,7 @@ void EngineWorker::execute(Command command) {
 
 void EngineWorker::poll() {
     const bool ready = engine_.captureReady();
-    bool changed = ready != state_.ready;
+    bool changed = syncSelection() || ready != state_.ready;
     state_.ready = ready;
     if (auto saved = engine_.takeSaved(); saved && (state_.saving || state_.saveTimedOut)) {
         state_.saveTimedOut = false;
@@ -160,6 +185,8 @@ void EngineWorker::poll() {
 
 void EngineWorker::shutdownEngine() {
     timer_->stop();
+    syncSelection();
+    observedToken_.clear();
     engine_.shutdown();
     state_ = {};
 }

@@ -1,6 +1,7 @@
 #include "preferences.h"
 #include <QDateTime>
 #include <QDir>
+#include <QFile>
 #include <QSettings>
 #include <QStandardPaths>
 #include <QRegularExpression>
@@ -63,6 +64,36 @@ QString previewFilename(QString name) {
     return name;
 }
 
+// Only the capture worker handles the opaque single-use token. Never copy it
+// into the settings dialog or include it in a normal preferences write.
+static constexpr auto tokenKey = "Capture/restoreToken";
+static bool restrictAccess(const QString &path) {
+    return !QFile::exists(path) ||
+           QFile::setPermissions(path, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+}
+
+std::string loadRestoreToken() {
+    QSettings settings("klipper", "klipper");
+    settings.setFallbacksEnabled(false);
+    if (!settings.contains(tokenKey) || !restrictAccess(settings.fileName()))
+        return {};
+    return settings.value(tokenKey).toString().toStdString();
+}
+
+bool storeRestoreToken(const std::string &token) {
+    QSettings settings("klipper", "klipper");
+    settings.setFallbacksEnabled(false);
+    if (token.empty())
+        settings.remove(tokenKey);
+    else {
+        if (!restrictAccess(settings.fileName()))
+            return false;
+        settings.setValue(tokenKey, QString::fromStdString(token));
+    }
+    settings.sync();
+    return settings.status() == QSettings::NoError && restrictAccess(settings.fileName());
+}
+
 RecordingConfig loadPreferences(const RecordingConfig &defaults) {
     QSettings s("klipper", "klipper");
     auto c = defaults;
@@ -81,6 +112,7 @@ RecordingConfig loadPreferences(const RecordingConfig &defaults) {
         c.output_width = size.width();
         c.output_height = size.height();
     }
+    c.remember_screen = s.value("Capture/rememberScreen", true).toBool();
     c.fps_num = number("Video/fps", 10, 240, c.fps_num);
     c.video_bitrate_kbps = number("Video/bitrate", 100, 100000, c.video_bitrate_kbps);
     text("Video/encoder", c.video_encoder_id);
@@ -107,6 +139,9 @@ RecordingConfig loadPreferences(const RecordingConfig &defaults) {
 
 bool savePreferences(const RecordingConfig &c) {
     QSettings s("klipper", "klipper");
+    s.setValue("Capture/rememberScreen", c.remember_screen);
+    if (!c.remember_screen)
+        s.remove(tokenKey);
     s.setValue("Video/resolution", QSize(c.output_width, c.output_height));
     s.setValue("Video/fps", c.fps_num);
     s.setValue("Video/bitrate", c.video_bitrate_kbps);

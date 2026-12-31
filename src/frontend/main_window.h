@@ -23,7 +23,7 @@ public:
     ~MainWindow() override;
 
 private:
-    void initialize(const RecordingConfig &config, bool persist = false);
+    void initialize(const RecordingConfig &config, bool persist = false, bool selectScreen = false);
     void send(Command command);
     void render();
     EngineState state_;

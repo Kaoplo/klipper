@@ -13,6 +13,8 @@ enum class Command { StartRecording, StopRecording, StartReplay, StopReplay, Sav
 struct EngineState {
     bool initialized = false;
     bool ready = false;
+    bool pipeWire = false;
+    bool hasSelection = false;
     bool recording = false;
     bool replay = false;
     bool stoppingRecording = false;
@@ -28,7 +30,7 @@ class EngineWorker : public QObject {
     Q_OBJECT
 public:
     explicit EngineWorker(QObject *parent = nullptr);
-    void initializeEngine(const RecordingConfig &config, bool persist = false);
+    void initializeEngine(const RecordingConfig &config, bool persist = false, bool selectScreen = false);
     void refreshDevices();
     void execute(Command command);
     void shutdownEngine();
@@ -40,6 +42,8 @@ signals:
     void commandFinished();
 
 private:
+    bool syncSelection();
+    std::string observedToken_;
     void poll();
     void finish();
     RecordingEngine engine_;

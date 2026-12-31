@@ -29,6 +29,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     const QSize pixelSize = screen->size() * screen->devicePixelRatio();
     defaults_ = defaultsFor(pixelSize);
     current_config_ = loadPreferences(defaults_);
+    // Retrying a failed launch must respect an opt-out from screen persistence.
+    defaults_.remember_screen = current_config_.remember_screen;
 
     setupUi();
 
@@ -59,12 +61,15 @@ MainWindow::~MainWindow() {
     worker_thread_.wait();
 }
 
-void MainWindow::initialize(const RecordingConfig &config, bool persist) {
+void MainWindow::initialize(const RecordingConfig &config, bool persist, bool selectScreen) {
     pending_ = true;
     render();
     status_label_->setText("Initializing capture. Watch for the screen sharing dialog.");
     QMetaObject::invokeMethod(
-        worker_, [worker = worker_, config, persist] { worker->initializeEngine(config, persist); },
+        worker_,
+        [worker = worker_, config, persist, selectScreen] {
+            worker->initializeEngine(config, persist, selectScreen);
+        },
         Qt::QueuedConnection);
 }
 
@@ -99,14 +104,18 @@ void MainWindow::setupUi() {
     connect(save_clip_button_, &QPushButton::clicked, this, [this] { send(Command::Save); });
     connect(open_settings_, &QPushButton::clicked, this, [this] {
         if (!state_.initialized || !state_.ready) {
-            initialize(state_.initialized ? current_config_ : defaults_);
+            initialize(state_.initialized ? current_config_ : defaults_, false, state_.pipeWire);
             return;
         }
         SettingsPopup dialog(current_config_, encoders_, this);
+        dialog.setScreenCapture(state_.pipeWire, state_.hasSelection);
+        connect(worker_, &EngineWorker::stateChanged, &dialog, [&dialog](const EngineState &state) {
+            dialog.setScreenCapture(state.pipeWire, state.hasSelection);
+        });
         connect(worker_, &EngineWorker::devicesAvailable, &dialog, &SettingsPopup::setDevices);
         QMetaObject::invokeMethod(worker_, &EngineWorker::refreshDevices, Qt::QueuedConnection);
         connect(&dialog, &SettingsPopup::configSaved, this,
-                [this](const RecordingConfig &c) { initialize(c, true); });
+                [this](const RecordingConfig &c, bool selectScreen) { initialize(c, true, selectScreen); });
         dialog.exec();
     });
     layout->addWidget(open_settings_);

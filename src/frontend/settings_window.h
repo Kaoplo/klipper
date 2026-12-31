@@ -13,9 +13,10 @@ class SettingsPopup : public QDialog {
     Q_OBJECT
 public:
     SettingsPopup(const RecordingConfig &config, const EncoderChoices &encoders, QWidget *parent = nullptr);
+    void setScreenCapture(bool pipeWire, bool hasSelection);
     void setDevices(const AudioDevices &desktop, const AudioDevices &microphones);
 signals:
-    void configSaved(const RecordingConfig &config);
+    void configSaved(const RecordingConfig &config, bool selectScreen);
 
 private:
     void load(const RecordingConfig &config);

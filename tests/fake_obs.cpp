@@ -6,7 +6,9 @@
 #include <obs/util/platform.h>
 #include <cstring>
 
-struct obs_source {};
+struct obs_source {
+    std::string id;
+};
 struct obs_encoder {};
 struct obs_output {
     signal_handler_t *events;
@@ -77,14 +79,29 @@ audio_t *obs_get_audio() {
     return nullptr;
 }
 
-obs_source_t *obs_source_create(const char *, const char *name, obs_data_t *settings, obs_data_t *) {
+obs_source_t *obs_source_create(const char *id, const char *name, obs_data_t *settings, obs_data_t *) {
     if (failure == Failure::Screen)
         return nullptr;
-    if (settings)
+    if (std::strcmp(name, "ScreenCapture") == 0) {
+        if (!pipeWireAvailable && std::strncmp(id, "pipewire-", 9) == 0)
+            return nullptr;
+        ++screenRequests;
+        suppliedToken = settings ? obs_data_get_string(settings, "RestoreToken") : "";
+        portalToken = suppliedToken;
+    } else if (settings) {
         (std::strcmp(name, "Microphone") == 0 ? microphone : desktop) =
             obs_data_get_string(settings, "device_id");
+    }
     ++live;
-    return new obs_source;
+    return new obs_source{id};
+}
+const char *obs_source_get_id(const obs_source_t *source) {
+    return source->id.c_str();
+}
+obs_data_t *obs_source_get_settings(const obs_source_t *) {
+    auto *settings = obs_data_create();
+    obs_data_set_string(settings, "RestoreToken", portalToken.c_str());
+    return settings;
 }
 void obs_source_release(obs_source_t *source) {
     --live;
