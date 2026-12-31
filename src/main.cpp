@@ -23,7 +23,7 @@ int main() {
         return 1;
     }
 
-    std::cout << "recording for 10 seconds to " << config.output_path << std::endl;
+    std::cout << "recording for 10 seconds to " << config.recording_directory << std::endl;
     if (!engine.startRecording()) {
         std::cerr << "failed to start recording\n";
         return 1;

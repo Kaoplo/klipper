@@ -19,6 +19,20 @@ Implemented the improvement plan from the [codebase analysis](docs/analysis.md).
 - [x] Update the project documentation.
 - [x] Bundle `obs-ffmpeg-mux` with Klipper so users no longer need to place the helper beside the executable manually.
 - [x] Create a new, uniquely named file each time a recording starts, just as each saved replay gets its own file.
+- [x] Let users choose the recording directory and customize filenames using the same template syntax as replay clips.
+- [x] Use the primary monitor's resolution as the capture size and let users select a lower output resolution to downscale recordings.
+- [x] Save device choices, track mode, video settings, output paths and replay length across launches.
+
+#### Multitrack audio
+
+- [x] Let users record microphone and desktop audio on separate tracks for independent editing.
+- [x] Offer a three-track preset that makes clips easy to watch immediately while preserving separate audio for editing.
+
+| Track | Audio | Purpose |
+| --- | --- | --- |
+| 1 | Desktop and microphone mix | Hear both sources during normal playback |
+| 2 | Desktop only | Edit desktop audio independently |
+| 3 | Microphone only | Edit commentary independently |
 
 ### In testing
 
@@ -28,24 +42,11 @@ Implemented the improvement plan from the [codebase analysis](docs/analysis.md).
 
 #### Recording and screen capture
 
-- [ ] Let users choose the recording directory and customize filenames using the same template syntax as replay clips.
-- [ ] Use the primary monitor's resolution as the capture size and let users select a lower output resolution to downscale recordings.
 - [ ] Remember the user's PipeWire screen selection between sessions using a desktop portal restore token where supported.
 
 #### Global shortcuts
 
 - [ ] Let users start and stop recording, toggle the replay buffer and save clips while another application has focus.
-
-#### Multitrack audio
-
-- [ ] Let users record microphone and desktop audio on separate tracks for independent editing.
-- [ ] Offer a three-track preset that makes clips easy to watch immediately while preserving separate audio for editing.
-
-| Track | Audio | Purpose |
-| --- | --- | --- |
-| 1 | Desktop and microphone mix | Hear both sources during normal playback |
-| 2 | Desktop only | Edit desktop audio independently |
-| 3 | Microphone only | Edit commentary independently |
 
 ## Longer-term ideas
 

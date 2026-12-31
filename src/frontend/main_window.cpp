@@ -9,9 +9,6 @@
 #include <QClipboard>
 #include <QDialog>
 #include <QDialogButtonBox>
-#include <QDir>
-#include <QFileInfo>
-#include <QStandardPaths>
 #include <QGuiApplication>
 #include <QScreen>
 #include <QLabel>
@@ -23,24 +20,15 @@
 #include <QIcon>
 
 #include "settings_window.h"
+#include "settings/preferences.h"
 
 namespace klipper {
 
 MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     const QScreen *screen = QGuiApplication::primaryScreen();
-    const QSize pixelSize = screen->size();
-    current_config_.base_height = pixelSize.height();
-    current_config_.base_width = pixelSize.width();
-
-    QString videosDir = QStandardPaths::writableLocation(QStandardPaths::MoviesLocation);
-    if (videosDir.isEmpty())
-        videosDir = QDir::homePath();
-
-    const QDir outputDir(QDir(videosDir).filePath("Klipper"));
-    current_config_.replay_buffer_directory = outputDir.filePath("Replays").toStdString();
-    // output_path is a filename template, not a directory.
-    const QString filename = QFileInfo(QString::fromStdString(current_config_.output_path)).fileName();
-    current_config_.output_path = outputDir.filePath(filename).toStdString();
+    const QSize pixelSize = screen->size() * screen->devicePixelRatio();
+    defaults_ = defaultsFor(pixelSize);
+    current_config_ = loadPreferences(defaults_);
 
     setupUi();
 
@@ -71,12 +59,13 @@ MainWindow::~MainWindow() {
     worker_thread_.wait();
 }
 
-void MainWindow::initialize(const RecordingConfig &config) {
+void MainWindow::initialize(const RecordingConfig &config, bool persist) {
     pending_ = true;
     render();
     status_label_->setText("Initializing capture. Watch for the screen sharing dialog.");
     QMetaObject::invokeMethod(
-        worker_, [worker = worker_, config] { worker->initializeEngine(config); }, Qt::QueuedConnection);
+        worker_, [worker = worker_, config, persist] { worker->initializeEngine(config, persist); },
+        Qt::QueuedConnection);
 }
 
 void MainWindow::send(Command command) {
@@ -110,11 +99,14 @@ void MainWindow::setupUi() {
     connect(save_clip_button_, &QPushButton::clicked, this, [this] { send(Command::Save); });
     connect(open_settings_, &QPushButton::clicked, this, [this] {
         if (!state_.initialized || !state_.ready) {
-            initialize(current_config_);
+            initialize(state_.initialized ? current_config_ : defaults_);
             return;
         }
         SettingsPopup dialog(current_config_, encoders_, this);
-        connect(&dialog, &SettingsPopup::configSaved, this, &MainWindow::initialize);
+        connect(worker_, &EngineWorker::devicesAvailable, &dialog, &SettingsPopup::setDevices);
+        QMetaObject::invokeMethod(worker_, &EngineWorker::refreshDevices, Qt::QueuedConnection);
+        connect(&dialog, &SettingsPopup::configSaved, this,
+                [this](const RecordingConfig &c) { initialize(c, true); });
         dialog.exec();
     });
     layout->addWidget(open_settings_);
@@ -170,7 +162,9 @@ void MainWindow::render() {
                             : state_.replay       ? "Stop Replay Buffer"
                                                   : "Start Replay Buffer");
     save_clip_button_->setText(state_.saving ? "Saving..." : "Save Clip");
-    open_settings_->setText(state_.ready ? "Open Settings" : "Retry Capture");
+    open_settings_->setText(!state_.initialized ? "Retry with Defaults"
+                            : state_.ready      ? "Open Settings"
+                                                : "Retry Capture");
     record_button_->setEnabled(!pending_ && !state_.stoppingRecording && (state_.recording || state_.ready));
     replay_button_->setEnabled(!pending_ && !state_.stoppingReplay && !state_.saving &&
                                (state_.replay || state_.ready));

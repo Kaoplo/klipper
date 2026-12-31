@@ -1,69 +1,61 @@
-//
-// Created by kaoplo on 8/12/26.
-//
-
 #include "frontend/settings_window.h"
-
+#include "settings/audio_settings.h"
+#include "settings/video_settings.h"
+#include "settings/output_settings.h"
+#include "settings/preferences.h"
+#include <QDialogButtonBox>
 #include <QPushButton>
-#include <QComboBox>
-#include <QSpinBox>
+#include <QTabWidget>
+#include <QVBoxLayout>
 
 namespace klipper {
-
 SettingsPopup::SettingsPopup(const RecordingConfig &config, const EncoderChoices &encoders, QWidget *parent)
-    : QDialog(parent) {
-    config_ = config;
-    setWindowFlags(Qt::Window);
-
+    : QDialog(parent), config_(config) {
     setWindowTitle("Settings");
-    resize(300, 150);
-    form_ = new QFormLayout(this);
-
-    res_opt_ = new QComboBox(this);
-    res_opt_->addItem(QString("%1x%2").arg(config.output_width).arg(config.output_height));
-    res_opt_->setEnabled(false);
-
-    video_enc_opt_ = new QComboBox(this);
-    for (const auto &option : encoders)
-        video_enc_opt_->addItem(option.label, option.id);
-    const auto id = QString::fromStdString(config.video_encoder_id);
-    video_enc_opt_->setPlaceholderText("Select an available encoder");
-    video_enc_opt_->setCurrentIndex(video_enc_opt_->findData(id));
-
-    fps_opt_ = new QSpinBox(this);
-    fps_opt_->setRange(10, 240);
-    fps_opt_->setSingleStep(1);
-    fps_opt_->setValue(config_.fps_num);
-    fps_opt_->setSuffix(" fps");
-
-    bitrate_opt_ = new QSpinBox(this);
-    bitrate_opt_->setRange(100, 100000);
-    bitrate_opt_->setSingleStep(100);
-    bitrate_opt_->setValue(config_.video_bitrate_kbps);
-    bitrate_opt_->setSuffix(" kbps");
-
-    close_button_ = new QPushButton("Cancel", this);
-    save_button_ = new QPushButton("Save and close", this);
-
-    form_->addRow("Resolution: ", res_opt_);
-    form_->addRow("Video Encoder: ", video_enc_opt_);
-    form_->addRow("FPS: ", fps_opt_);
-    form_->addRow("Bitrate: ", bitrate_opt_);
-    form_->addRow(close_button_, save_button_);
-
-    save_button_->setEnabled(video_enc_opt_->currentIndex() >= 0);
-    connect(video_enc_opt_, &QComboBox::currentIndexChanged, this,
-            [this](int index) { save_button_->setEnabled(index >= 0); });
-    connect(save_button_, &QPushButton::clicked, this, &SettingsPopup::onSaveClicked);
-    connect(close_button_, &QPushButton::clicked, this, &QDialog::reject);
+    resize(580, 510);
+    auto *layout = new QVBoxLayout(this);
+    auto *tabs = new QTabWidget;
+    layout->addWidget(tabs);
+    video_ = new VideoSettings(config, encoders);
+    audio_ = new AudioSettings;
+    output_ = new OutputSettings;
+    tabs->addTab(video_, "Video");
+    tabs->addTab(audio_, "Audio");
+    tabs->addTab(output_, "Output");
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Cancel |
+                                         QDialogButtonBox::RestoreDefaults);
+    layout->addWidget(buttons);
+    save_ = buttons->button(QDialogButtonBox::Save);
+    save_->setDefault(true);
+    connect(buttons, &QDialogButtonBox::accepted, this, [this] {
+        updateForm();
+        if (save_->isEnabled()) {
+            emit configSaved(config_);
+            accept();
+        }
+    });
+    connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+    connect(buttons->button(QDialogButtonBox::RestoreDefaults), &QPushButton::clicked, this,
+            [this] { load(defaultsFor(QSize(config_.base_width, config_.base_height))); });
+    load(config);
+    connect(video_, &VideoSettings::changed, this, &SettingsPopup::updateForm);
+    connect(audio_, &AudioSettings::changed, this, &SettingsPopup::updateForm);
+    connect(output_, &OutputSettings::changed, this, &SettingsPopup::updateForm);
 }
-
-void SettingsPopup::onSaveClicked() {
-    config_.fps_num = fps_opt_->value();
-    config_.video_bitrate_kbps = bitrate_opt_->value();
-    config_.video_encoder_id = video_enc_opt_->currentData().toString().toStdString();
-    emit configSaved(config_);
-    accept();
+void SettingsPopup::setDevices(const AudioDevices &desktop, const AudioDevices &microphones) {
+    audio_->setDevices(desktop, microphones);
 }
-
+void SettingsPopup::load(const RecordingConfig &config) {
+    video_->load(config);
+    audio_->load(config);
+    output_->load(config);
+    updateForm();
+}
+void SettingsPopup::updateForm() {
+    video_->apply(config_);
+    audio_->apply(config_);
+    output_->apply(config_);
+    output_->updateEstimate(config_);
+    save_->setEnabled(video_->valid() && output_->valid());
+}
 } // namespace klipper

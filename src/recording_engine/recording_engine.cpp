@@ -6,6 +6,8 @@
 #include "recording_engine/capture/capture_source.h"
 #include "recording_engine/encoding/encoder_factory.h"
 #include "capture/audio_capture_source.h"
+#include "audio/audio_routing.h"
+#include "output/video_only.h"
 
 #include <obs/util/bmem.h>
 #include <obs/util/platform.h>
@@ -15,8 +17,8 @@
 
 namespace klipper {
 namespace {
-std::string generateRecordingPath(const std::string &path_template) {
-    const std::filesystem::path pattern = std::filesystem::u8path(path_template);
+std::string generateRecordingPath(const RecordingConfig &config) {
+    const auto pattern = std::filesystem::u8path(config.recording_template);
     // Format only the filename so directory names remain unchanged. The
     // template already includes the extension, so OBS should not append one.
     const std::unique_ptr<char, decltype(&bfree)> filename(
@@ -24,7 +26,8 @@ std::string generateRecordingPath(const std::string &path_template) {
     if (!filename || !*filename)
         return {};
 
-    const auto path = pattern.parent_path() / std::filesystem::u8path(filename.get());
+    const auto path =
+        std::filesystem::u8path(config.recording_directory) / std::filesystem::u8path(filename.get());
     auto candidate = path;
     for (unsigned int suffix = 2; std::filesystem::exists(candidate); ++suffix) {
         candidate = path.parent_path() /
@@ -71,7 +74,7 @@ bool RecordingEngine::setupVideoEncoder() {
             continue;
 
         file_output_ = std::make_unique<RecordingOutput>();
-        if (!file_output_->initialize(video_encoder_, audio_encoder_))
+        if (!file_output_->initialize(video_encoder_, audio_encoders_))
             return false;
 
         // Registration alone doesn't guarantee a working driver. Probe before
@@ -101,19 +104,24 @@ bool RecordingEngine::setup() {
     }
     obs_set_output_source(0, capture_source_);
 
-    audio_encoder_ = EncoderFactory::createAudioEncoder(config_);
-    if (!audio_encoder_) {
-        std::cerr << "failed to create audio encoder ('" << config_.audio_encoder_id << "')\n";
-        return false;
+    const auto routing = audioRouting(config_);
+    // A silent compatibility track is removed when video-only files close.
+    const auto encoderCount = std::max(1u, routing.tracks);
+    audio_encoders_.reserve(encoderCount);
+    for (unsigned mixer = 0; mixer < encoderCount; ++mixer) {
+        auto *encoder = EncoderFactory::createAudioEncoder(config_, mixer);
+        if (!encoder)
+            return false;
+        audio_encoders_.push_back(encoder);
     }
 
     if (!setupVideoEncoder())
         return false;
 
     replay_output_ = std::make_unique<ReplayBufferOutput>();
-    if (!replay_output_->initialize(video_encoder_, audio_encoder_, config_.replay_buffer_directory,
-                                    config_.replay_buffer_format, config_.replay_buffer_extension,
-                                    config_.replay_buffer_max_time_sec, config_.replay_buffer_max_size_mb)) {
+    if (!replay_output_->initialize(video_encoder_, audio_encoders_, config_.replay_buffer_directory,
+                                    std::filesystem::u8path(config_.replay_template).stem().u8string(), "mp4",
+                                    config_.replay_buffer_max_time_sec, replayLimitMB(config_))) {
         std::cerr << "failed to create replay buffer output\n";
         return false;
     }
@@ -121,6 +129,7 @@ bool RecordingEngine::setup() {
     if (config_.capture_desktop_audio) {
         desktop_audio_source_ = AudioCaptureSource::createDesktopAudio(config_.desktop_audio_device_id);
         if (desktop_audio_source_) {
+            obs_source_set_audio_mixers(desktop_audio_source_, routing.desktopMask);
             obs_set_output_source(1, desktop_audio_source_);
         } else {
             std::cerr << "failed to create desktop audio source\n";
@@ -129,6 +138,7 @@ bool RecordingEngine::setup() {
     if (config_.capture_microphone) {
         mic_source_ = AudioCaptureSource::createMicrophone(config_.microphone_device_id);
         if (mic_source_) {
+            obs_source_set_audio_mixers(mic_source_, routing.microphoneMask);
             obs_set_output_source(2, mic_source_);
         } else {
             std::cerr << "failed to create mic source\n";
@@ -149,6 +159,12 @@ void RecordingEngine::shutdown() {
         stopReplayBuffer();
     }
 
+    if (file_output_)
+        file_output_->events().waitForStop();
+    if (replay_output_)
+        replay_output_->events().waitForStop();
+    takeRecordingStop();
+    takeSaved();
     file_output_.reset();
     replay_output_.reset();
 
@@ -156,10 +172,9 @@ void RecordingEngine::shutdown() {
     obs_set_output_source(1, nullptr);
     obs_set_output_source(2, nullptr);
 
-    if (audio_encoder_) {
-        obs_encoder_release(audio_encoder_);
-        audio_encoder_ = nullptr;
-    }
+    for (auto *encoder : audio_encoders_)
+        obs_encoder_release(encoder);
+    audio_encoders_.clear();
     if (video_encoder_) {
         obs_encoder_release(video_encoder_);
         video_encoder_ = nullptr;
@@ -189,8 +204,12 @@ std::optional<int> RecordingEngine::takeRecordingStop() {
     if (!file_output_)
         return {};
     auto result = file_output_->events().takeStop();
-    if (result)
+    if (result) {
         recording_ = false;
+        if (*result == OBS_OUTPUT_SUCCESS && !audioRouting(config_).tracks &&
+            !finalizeVideoOnly(recording_path_))
+            return OBS_OUTPUT_ERROR;
+    }
     return result;
 }
 
@@ -208,11 +227,12 @@ bool RecordingEngine::startRecording() {
         return false;
 
     try {
-        const auto output_path = generateRecordingPath(config_.output_path);
+        const auto output_path = generateRecordingPath(config_);
         if (output_path.empty()) {
             std::cerr << "failed to generate recording path\n";
             return false;
         }
+        recording_path_ = output_path;
         recording_ = file_output_->start(output_path);
     } catch (const std::filesystem::filesystem_error &error) {
         std::cerr << "failed to generate recording path: " << error.what() << '\n';
@@ -247,6 +267,12 @@ bool RecordingEngine::saveReplay() const {
     if (!replay_output_ || !replay_active_)
         return false;
     return replay_output_->saveReplay();
+}
+
+std::optional<bool> RecordingEngine::takeSaved() {
+    if (!replay_output_ || !replay_output_->events().takeSaved())
+        return {};
+    return audioRouting(config_).tracks != 0 || finalizeVideoOnly(lastReplayPath());
 }
 
 std::string RecordingEngine::lastReplayPath() const {

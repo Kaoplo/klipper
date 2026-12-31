@@ -39,12 +39,13 @@ public:
         return false;
     }
 
+    void waitForStop() {
+        std::unique_lock lock(mutex_);
+        if (!finished_.wait_for(lock, std::chrono::seconds(5), [this] { return !running_; }))
+            std::cerr << "Timed out waiting for OBS output to stop\n";
+    }
+
     void disconnect() {
-        {
-            std::unique_lock lock(mutex_);
-            if (!finished_.wait_for(lock, std::chrono::seconds(5), [this] { return !running_; }))
-                std::cerr << "Timed out waiting for OBS output to stop\n";
-        }
         signal_handler_disconnect(handler_, "stop", onStop, this);
         if (replay_)
             signal_handler_disconnect(handler_, "saved", onSaved, this);

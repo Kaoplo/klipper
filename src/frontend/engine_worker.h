@@ -1,6 +1,7 @@
 #pragma once
 
 #include "frontend/encoder_choice.h"
+#include "recording_engine/capture/audio_capture_source.h"
 #include "recording_engine/recording_engine.h"
 #include <QElapsedTimer>
 #include <QObject>
@@ -27,11 +28,13 @@ class EngineWorker : public QObject {
     Q_OBJECT
 public:
     explicit EngineWorker(QObject *parent = nullptr);
-    void initializeEngine(const RecordingConfig &config);
+    void initializeEngine(const RecordingConfig &config, bool persist = false);
+    void refreshDevices();
     void execute(Command command);
     void shutdownEngine();
 
 signals:
+    void devicesAvailable(AudioDevices desktop, AudioDevices microphones);
     void configured(RecordingConfig config, EncoderChoices encoders);
     void stateChanged(EngineState state);
     void commandFinished();
@@ -48,3 +51,5 @@ private:
 } // namespace klipper
 Q_DECLARE_METATYPE(klipper::EngineState)
 Q_DECLARE_METATYPE(klipper::RecordingConfig)
+
+Q_DECLARE_METATYPE(klipper::AudioDevices)

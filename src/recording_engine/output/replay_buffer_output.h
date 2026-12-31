@@ -7,6 +7,7 @@
 #include "output_events.h"
 
 #include <string>
+#include <vector>
 
 namespace klipper {
 
@@ -14,9 +15,9 @@ class ReplayBufferOutput {
 public:
     ~ReplayBufferOutput();
 
-    bool initialize(obs_encoder_t *video_encoder, obs_encoder_t *audio_encoder, const std::string &directory,
-                    const std::string &format, const std::string &extension, int max_time_sec,
-                    int max_size_mb);
+    bool initialize(obs_encoder_t *video_encoder, const std::vector<obs_encoder_t *> &audio_encoders,
+                    const std::string &directory, const std::string &format, const std::string &extension,
+                    int max_time_sec, int max_size_mb);
 
     bool start();
     void stop() const;

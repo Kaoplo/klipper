@@ -27,7 +27,7 @@ jobs:
       - name: Install build dependencies
         run: |
           pacman -Syu --noconfirm --needed \
-            git cmake ninja pkgconf qt6-base glib2 obs-studio
+            git cmake ninja pkgconf qt6-base glib2 simde obs-studio
 
       - name: Check out source
         uses: actions/checkout@v7

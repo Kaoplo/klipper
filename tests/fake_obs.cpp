@@ -90,6 +90,20 @@ void obs_source_release(obs_source_t *source) {
     --live;
     delete source;
 }
+obs_properties_t *obs_get_source_properties(const char *id) {
+    auto *properties = obs_properties_create();
+    auto *list = obs_properties_add_list(properties, "device_id", "Device", OBS_COMBO_TYPE_LIST,
+                                         OBS_COMBO_FORMAT_STRING);
+    obs_property_list_add_string(list, "Default", "default");
+    if (std::strcmp(id, "pulse_input_capture") == 0)
+        obs_property_list_add_string(list, "USB Microphone", "usb");
+    else
+        obs_property_list_add_string(list, "Headphones", "speaker");
+    return properties;
+}
+void obs_source_set_audio_mixers(obs_source_t *, uint32_t mask) {
+    mixerMasks.push_back(mask);
+}
 void obs_set_output_source(uint32_t, obs_source_t *) {
 }
 uint32_t obs_source_get_output_flags(const obs_source_t *) {
@@ -112,7 +126,9 @@ obs_encoder_t *obs_video_encoder_create(const char *id, const char *, obs_data_t
     ++live;
     return new obs_encoder;
 }
-obs_encoder_t *obs_audio_encoder_create(const char *, const char *, obs_data_t *, size_t, obs_data_t *) {
+obs_encoder_t *obs_audio_encoder_create(const char *, const char *, obs_data_t *, size_t mixer,
+                                        obs_data_t *) {
+    mixers.push_back(mixer);
     ++live;
     return new obs_encoder;
 }
@@ -152,7 +168,8 @@ void obs_output_update(obs_output_t *, obs_data_t *) {
 }
 void obs_output_set_video_encoder(obs_output_t *, obs_encoder_t *) {
 }
-void obs_output_set_audio_encoder(obs_output_t *, obs_encoder_t *, size_t) {
+void obs_output_set_audio_encoder(obs_output_t *, obs_encoder_t *, size_t index) {
+    attached.push_back(index);
 }
 signal_handler_t *obs_output_get_signal_handler(const obs_output_t *out) {
     return out->events;

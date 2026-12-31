@@ -15,7 +15,8 @@ ReplayBufferOutput::~ReplayBufferOutput() {
     }
 }
 
-bool ReplayBufferOutput::initialize(obs_encoder_t *video_encoder, obs_encoder_t *audio_encoder,
+bool ReplayBufferOutput::initialize(obs_encoder_t *video_encoder,
+                                    const std::vector<obs_encoder_t *> &audio_encoders,
                                     const std::string &directory, const std::string &format,
                                     const std::string &extension, int max_time_sec, int max_size_mb) {
     output_ = obs_output_create("replay_buffer", "ReplayBuffer", nullptr, nullptr);
@@ -33,7 +34,8 @@ bool ReplayBufferOutput::initialize(obs_encoder_t *video_encoder, obs_encoder_t 
 
     events_.connect(output_, true);
     obs_output_set_video_encoder(output_, video_encoder);
-    obs_output_set_audio_encoder(output_, audio_encoder, 0);
+    for (size_t i = 0; i < audio_encoders.size(); ++i)
+        obs_output_set_audio_encoder(output_, audio_encoders[i], i);
 
     return true;
 }

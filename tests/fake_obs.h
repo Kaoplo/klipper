@@ -7,6 +7,7 @@ enum class Failure { None, Video, Audio, Screen, Encoder, File, Replay };
 inline Failure failure{};
 inline int live = 0, starts = 0, saves = 0;
 inline std::vector<std::string> registered, attempted;
+inline std::vector<unsigned> mixers, mixerMasks, attached;
 inline bool rejectHardware = false;
 inline bool ready = false;
 inline std::string desktop, microphone;

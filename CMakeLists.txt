@@ -66,6 +66,7 @@ add_library(recording_engine STATIC
         src/recording_engine/core/obs_context.cpp
         src/recording_engine/core/obs_context.h
         src/recording_engine/output/output_events.h
+        src/recording_engine/output/video_only.cpp
         src/recording_engine/core/module_loader.h
         src/recording_engine/core/module_loader.cpp
         src/recording_engine/config/recording_config.h
@@ -92,13 +93,21 @@ if(NOT WIN32)
     target_link_libraries(recording_engine PUBLIC ${GLIB_LIBRARIES})
 endif()
 
+set(SETTINGS_SOURCES
+    src/frontend/settings_window.cpp
+    src/frontend/settings/video_settings.cpp
+    src/frontend/settings/audio_settings.cpp
+    src/frontend/settings/output_settings.cpp
+    src/frontend/settings/preferences.cpp
+)
+
 add_executable(klipper-gui
         src/frontend/main.cpp
         src/frontend/main_window.cpp
         src/frontend/main_window.h
         src/frontend/engine_worker.cpp
         src/frontend/engine_worker.h
-        src/frontend/settings_window.cpp
+        ${SETTINGS_SOURCES}
         src/frontend/settings_window.h
 )
 target_link_libraries(klipper-gui PRIVATE recording_engine Qt6::Widgets)
@@ -132,7 +141,7 @@ if(BUILD_TESTING AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
     add_executable(klipper-tests
         tests/regression.cpp
         tests/fake_obs.cpp
-        src/frontend/settings_window.cpp
+        ${SETTINGS_SOURCES}
         src/frontend/engine_worker.cpp
     )
     target_link_libraries(klipper-tests PRIVATE recording_engine Qt6::Widgets Qt6::Test)

@@ -9,13 +9,15 @@
 namespace klipper {
 
 obs_encoder_t *EncoderFactory::createVideoEncoder(const RecordingConfig &config) {
-    obs_encoder_t *encoder = obs_video_encoder_create(
-        config.video_encoder_id.c_str(), "video_encoder", nullptr, nullptr);
+    obs_encoder_t *encoder =
+        obs_video_encoder_create(config.video_encoder_id.c_str(), "video_encoder", nullptr, nullptr);
     if (!encoder)
         return nullptr;
 
     obs_data_t *settings = obs_data_create();
     obs_data_set_int(settings, "bitrate", config.video_bitrate_kbps);
+    // Replays start on a keyframe. Keep the interval short for brief clips.
+    obs_data_set_int(settings, "keyint_sec", config.replay_buffer_max_time_sec < 2 ? 1 : 2);
     obs_encoder_update(encoder, settings);
     obs_data_release(settings);
 
@@ -23,9 +25,10 @@ obs_encoder_t *EncoderFactory::createVideoEncoder(const RecordingConfig &config)
     return encoder;
 }
 
-obs_encoder_t *EncoderFactory::createAudioEncoder(const RecordingConfig &config) {
-    obs_encoder_t *encoder = obs_audio_encoder_create(
-        config.audio_encoder_id.c_str(), "audio_encoder", nullptr, 0, nullptr);
+obs_encoder_t *EncoderFactory::createAudioEncoder(const RecordingConfig &config, size_t mixer) {
+    const auto name = "audio_encoder_" + std::to_string(mixer);
+    obs_encoder_t *encoder =
+        obs_audio_encoder_create(config.audio_encoder_id.c_str(), name.c_str(), nullptr, mixer, nullptr);
     if (!encoder)
         return nullptr;
 
