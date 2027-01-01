@@ -68,10 +68,14 @@ ShortcutSettings::ShortcutSettings(GlobalShortcuts *manager) {
         message->setText(manager ? manager->status() : "Global shortcuts are unavailable.");
         configure->setVisible(editable);
         const bool missing = manager && manager->needsLauncher();
+        const bool update = manager && manager->updatingLauncher();
+        install->setText(update ? "Update Desktop Entry" : "Install Desktop Entry");
+        install->setEnabled(!pending);
         install->setVisible(missing);
         retry->setVisible(manager && local && !pending && !editable && !missing);
         if (missing) {
-            help->setText("Add a launcher for this build to your applications menu and retry registration automatically.");
+            help->setText(update ? "Point the applications menu launcher to this AppImage."
+                                 : "Add a launcher for this build and retry shortcut registration.");
             return;
         }
         help->setText(pending ? "Check for a desktop approval dialog."

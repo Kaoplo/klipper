@@ -3,6 +3,7 @@
 
 <RCC>
     <qresource prefix="/">
+        <file>512.png</file>
         <file>hu.pawz.klipper.desktop</file>
     </qresource>
 </RCC>

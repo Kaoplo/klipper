@@ -128,7 +128,7 @@ void MainWindow::setupUi() {
     connect(about_button, &QPushButton::clicked, this, &MainWindow::showAbout);
     layout->addWidget(about_button);
 
-    QIcon appIcon = QIcon::fromTheme(desktopId, QIcon("../assets/512.png"));
+    QIcon appIcon = QIcon::fromTheme(desktopId, QIcon(":/512.png"));
     setWindowIcon(appIcon);
     setCentralWidget(central);
     resize(320, 180);

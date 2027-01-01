@@ -110,6 +110,7 @@ endif()
 qt_add_resources(LAUNCHER_RESOURCE assets/launcher.qrc)
 set(SETTINGS_SOURCES
     ${LAUNCHER_RESOURCE}
+    src/frontend/shortcuts/desktop_launcher.cpp
     src/frontend/shortcuts/global_shortcuts.cpp
     src/frontend/settings/shortcut_settings.cpp
     src/frontend/settings_window.cpp
@@ -185,9 +186,11 @@ if(BUILD_TESTING AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
         add_executable(klipper-shortcut-tests
             tests/shortcuts.cpp
             ${LAUNCHER_RESOURCE}
+            src/frontend/shortcuts/desktop_launcher.cpp
             src/frontend/shortcuts/global_shortcuts.cpp
             src/frontend/settings/shortcut_settings.cpp
         )
+        target_compile_definitions(klipper-shortcut-tests PRIVATE KLIPPER_PORTABLE)
         target_include_directories(klipper-shortcut-tests PRIVATE src)
         target_link_libraries(klipper-shortcut-tests PRIVATE Qt6::Widgets Qt6::DBus Qt6::Test)
         add_test(NAME shortcuts COMMAND "${DBUS_RUN_SESSION}" -- $<TARGET_FILE:klipper-shortcut-tests>)

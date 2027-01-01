@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "desktop_launcher.h"
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QMap>
@@ -34,7 +35,8 @@ public:
     void start();
     void configure();
     void installLauncher();
-    bool needsLauncher() const { return needsLauncher_; }
+    bool needsLauncher() const { return launcherAction_ != launcher::Action::None; }
+    bool updatingLauncher() const { return launcherAction_ == launcher::Action::Update; }
     QString binding(const QString &id) const { return bindings_.value(id); }
     QString status() const { return status_; }
     bool canConfigure() const { return !session_.isEmpty() && version_ >= 2 && request_.isEmpty(); }
@@ -63,7 +65,7 @@ private:
     QString session_, request_, status_;
     QMap<QString, QString> bindings_;
     QSet<QString> held_;
-    bool needsLauncher_ = false;
+    launcher::Action launcherAction_ = launcher::Action::None;
     bool registered_ = false;
     uint version_ = 0;
     int generation_ = 0;

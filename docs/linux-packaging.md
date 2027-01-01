@@ -88,7 +88,7 @@ share/
 
 1. Resolve the installation prefix from the running executable or explicit package configuration. Use the [portable paths](../src/recording_engine/core/runtime_paths.cpp) for packaged builds. Keep the system paths for native development. Report missing package files instead of quietly mixing in a host OBS installation.
 2. Keep the core effects in the [location libobs searches relative to its executable](https://github.com/obsproject/obs-studio/blob/33.0.3/libobs/obs-nix.c). Verify the graphics module, helper dependencies and FFmpeg command resolve from the intended locations when launched from any directory.
-3. Keep `hu.pawz.klipper` consistent across Qt, portal registration, launcher, icons and AppStream metadata. Confirm control of the reverse-DNS domain before publication. Embed an icon fallback in Qt resources to replace the working-directory-dependent path in [MainWindow](../src/frontend/main_window.cpp).
+3. Keep `hu.pawz.klipper` consistent across Qt, portal registration, launcher, icons and AppStream metadata. Confirm control of the reverse-DNS domain before publication. [MainWindow](../src/frontend/main_window.cpp) uses the embedded Qt icon when the theme has no matching icon.
 4. Verify native Wayland rendering before limiting X11 access. The reviewed libobs defaults to X11/EGL. Klipper selects Wayland when Qt and OBS expose the required interfaces. Check the [OBS platform and display API](https://github.com/obsproject/obs-studio/blob/33.0.3/libobs/obs-nix-platform.h) against Qt's active display before initializing video. Test with XWayland disabled. A successful PipeWire prompt alone does not establish that rendering works.
 
 ## AppImage build
@@ -98,7 +98,7 @@ Choose the oldest Linux baseline to support and build Klipper and its bundled li
 1. Install the shared tree under `Klipper.AppDir/usr`. Put `AppRun`, the desktop file and the matching icon at the AppDir root.
 2. Stage the dynamically loaded OBS files explicitly. Use [linuxdeploy](https://docs.appimage.org/packaging-guide/from-source/linuxdeploy-user-guide.html) and its [Qt plugin](https://github.com/linuxdeploy/linuxdeploy-plugin-qt) to collect dependencies and Qt integrations. Check library search paths for the helpers as well as the GUI.
 3. Have `AppRun` expose the packaged binaries and plugins to Klipper, including `ffmpeg`. Build the image with [appimagetool](https://github.com/AppImage/appimagetool). Test both the staged tree and the mounted image.
-4. When [installing a desktop launcher](../src/frontend/shortcuts/global_shortcuts.cpp), use the persistent [`APPIMAGE` path](https://docs.appimage.org/packaging-guide/environment-variables.html). The executable inside `APPDIR` disappears when unmounted. Check shortcuts after a restart and provide a way to repair a launcher after moving the image.
+4. The [desktop launcher](../src/frontend/shortcuts/desktop_launcher.cpp) uses the persistent [`APPIMAGE` path](https://docs.appimage.org/packaging-guide/environment-variables.html). The executable inside `APPDIR` disappears when unmounted. Check shortcuts after a restart and test **Update Desktop Entry** after moving the image.
 
 ## Flatpak build
 
