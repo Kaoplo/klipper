@@ -42,10 +42,8 @@ Implemented the improvement plan from the [codebase analysis](docs/analysis.md).
 
 ### Planned
 
-#### Portable distribution
-
-- [ ] Evaluate AppImage for Linux and equivalent formats for other platforms. Test OBS helpers, plugins, desktop integration and shortcut registration on a clean system.
-- [ ] Options to start with the OS and automatically start instant replay
+- [ ] Offer separate options to start Klipper at login and automatically start instant replay.
+- [ ] Deliver a Linux build that works without a separate OBS installation. See the [packaging plan](#packaging).
 
 ### Overlay
 
@@ -59,6 +57,50 @@ Implemented the improvement plan from the [codebase analysis](docs/analysis.md).
 - [ ] Configure quick settings: Audio, replay length, bitrate, framerate, etc
 - [ ] A constant (toggleable) icon in one of the monitor corner that shows recording/instant replay, and mic enabled statuses
 - [ ] Clip library, with the ability to quickly view a clip
+
+## Packaging
+
+The proposed sequence starts with a Linux x86-64 AppImage to test native gaming integrations. Reuse the same OBS sources and installation layout for Flatpak. The later phases cover longer-term features and can proceed independently of the first release.
+
+### Phase 1 — Portable native release
+
+See [Linux packaging](docs/linux-packaging.md).
+
+- [x] License Klipper under [`GPL-3.0-or-later`](README.md#license).
+- [ ] Review contributor and asset rights and confirm license compatibility for the bundled dependencies.
+- [x] Include OBS credits, [third-party notices](THIRD_PARTY_NOTICES.md) and license texts in the repository and native CI archive.
+- [ ] Add credits and license links to About. Include updated notices and license texts in portable packages.
+- [ ] Provide matching source for distributed builds, including the existing CI helpers.
+- [ ] Pin OBS, FFmpeg and x264 sources, submodules, build flags and patches. Build OBS without the Studio frontend.
+- [ ] Make library, plugin, data and icon discovery independent of the working directory. Retain native development paths and verify the OBS graphics backend on Wayland without XWayland.
+- [ ] Stage libobs, its OpenGL backend, the six selected Linux modules, effects, translations, both helpers, the FFmpeg command, Qt plugins and required shared libraries.
+- [ ] Build an AppImage on the oldest supported Linux baseline. Use a stable launcher path and verify desktop integration and global shortcuts after restart.
+- [ ] Keep the Arch regression job. Add GitHub Actions package checks on pull requests, automatic builds on the default branch and manual builds. Cache pinned dependencies and preserve build metadata.
+- [ ] Test on clean systems without OBS. Cover KDE and GNOME Wayland, X11, software and hardware encoding, simultaneous recording and replay, multitrack audio, video-only output and custom folders.
+- [ ] Publish tested packages, checksums, dependency inventories, notices and corresponding source to GitHub Releases on version tags.
+
+### Phase 2 — Desktop and gaming features
+
+Use the [Flatpak compatibility assessment](docs/flatpak-compatibility.md) to distinguish desktop constraints from packaging issues.
+
+- [ ] Implement and test background startup, automatic replay and recovery when screen sharing needs approval. Show whether replay is actually running.
+- [ ] Prototype a click-through Wayland indicator and interactive menu, provide a fallback without layer-shell and implement an X11 overlay.
+- [ ] Test fullscreen focus, pointer capture, Gamescope, multiple monitors and quick settings while recording. Check whether indicators and playback appear in saved footage.
+- [ ] Prototype PipeWire application audio routing for a game, chat and microphone. Verify separate tracks, reconnection and normal playback.
+
+### Phase 3 — Optional game and VR integration
+
+- [ ] Share confirmed recording, replay, microphone and clip-save state across the desktop UI and overlays. Define a restricted local interface for external companions.
+- [ ] Prototype optional in-game rendering. Test native games, Proton and Flatpak Steam. Identify the native components and runtime extensions each requires.
+- [ ] Investigate an OpenXR companion, runtime discovery and overlay support with Monado, WiVRn and SteamVR. Keep desktop controls available without game or VR integration.
+
+### Phase 4 — Flatpak distribution
+
+- [ ] Create the KDE runtime manifest, desktop entry integration and AppStream metadata under `hu.pawz.klipper`. Reuse the pinned dependencies and verify codec and driver availability.
+- [ ] Test minimal permissions for capture, audio, graphics, shortcuts, autostart and persistent folder access. Verify clip browsing, playback, editing and export as those features land.
+- [ ] Test supported overlays, per-application audio and VR across sandbox boundaries. Document limitations and package optional extensions where needed.
+- [ ] Automate Flatpak builds and tests in GitHub Actions. Pass the checkout revision into sandboxed builds, publish bundles and matching source, and test installation, updates and removal.
+- [ ] Submit the stable package to Flathub for desktop software centers and automatic updates.
 
 ## Longer-term ideas
 
@@ -82,3 +124,4 @@ Implemented the improvement plan from the [codebase analysis](docs/analysis.md).
 
 - Evaluate the existing X11 capture fallback and decide what additional support is needed.
 - Assess the work required for full Windows support.
+- Evaluate equivalent portable packages as support for other platforms matures.

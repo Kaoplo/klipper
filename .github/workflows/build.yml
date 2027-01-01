@@ -59,8 +59,7 @@ jobs:
               exit 1
             fi
           done
-          cp -r assets build/artifact/klipper-linux-x86_64/assets
-          cp README.md build/artifact/klipper-linux-x86_64/README.md
+          cp -r assets README.md LICENSE LICENSES THIRD_PARTY_NOTICES.md build/artifact/klipper-linux-x86_64/
           pacman -Q > build/artifact/klipper-linux-x86_64/build-packages.txt
           tar -czf build/klipper-linux-x86_64.tar.gz -C build/artifact klipper-linux-x86_64
 
