@@ -4,7 +4,7 @@
 
 The goal is to let someone download Klipper, record a screen and save a replay **without installing OBS Studio**. Start with an AppImage while the game and VR integrations are being designed. Use the same dependency versions and installation layout for a later Flatpak.
 
-The [packaging roadmap](../ROADMAP.md#packaging) tracks implementation. See [Flatpak and planned features](flatpak-compatibility.md) for the risks behind this recommendation.
+The [AppImage plan](appimage-plan.md) tracks the eight implementation milestones. See the [packaging roadmap](../ROADMAP.md#packaging) for overall progress. See [Flatpak and planned features](flatpak-compatibility.md) for the risks behind this recommendation.
 
 ## Choosing the first format
 
@@ -44,7 +44,7 @@ Check the configure summary and installed files. These switches alone do not sel
 
 ### Files to stage
 
-The [OBS context](../src/recording_engine/core/obs_context.cpp) selects six Linux modules. The [module loader](../src/recording_engine/core/module_loader.cpp) opens each by filename and passes a matching data directory. Scanning the GUI's linked libraries alone will miss them.
+The [runtime configuration](../src/recording_engine/core/runtime_paths.cpp) selects six Linux modules. The [module loader](../src/recording_engine/core/module_loader.cpp) opens each by filename and passes a matching data directory. Scanning the GUI's linked libraries alone will miss them.
 
 | Component | Purpose and verification |
 | --- | --- |
@@ -86,10 +86,10 @@ share/
   licenses/klipper/
 ```
 
-1. Resolve the installation prefix from the running executable or explicit package configuration. Replace the hardcoded [plugin paths](../src/recording_engine/config/recording_config.h) for packaged builds. Keep the system paths for native development. Report missing package files instead of quietly mixing in a host OBS installation.
+1. Resolve the installation prefix from the running executable or explicit package configuration. Use the [portable paths](../src/recording_engine/core/runtime_paths.cpp) for packaged builds. Keep the system paths for native development. Report missing package files instead of quietly mixing in a host OBS installation.
 2. Keep the core effects in the [location libobs searches relative to its executable](https://github.com/obsproject/obs-studio/blob/33.0.3/libobs/obs-nix.c). Verify the graphics module, helper dependencies and FFmpeg command resolve from the intended locations when launched from any directory.
 3. Keep `hu.pawz.klipper` consistent across Qt, portal registration, launcher, icons and AppStream metadata. Confirm control of the reverse-DNS domain before publication. Embed an icon fallback in Qt resources to replace the working-directory-dependent path in [MainWindow](../src/frontend/main_window.cpp).
-4. Verify native Wayland rendering before limiting X11 access. The reviewed libobs defaults to X11/EGL and Klipper does not explicitly select a platform. Check the [OBS platform and display API](https://github.com/obsproject/obs-studio/blob/33.0.3/libobs/obs-nix-platform.h) against Qt's active display before initializing video. Test with XWayland disabled. A successful PipeWire prompt alone does not establish that rendering works.
+4. Verify native Wayland rendering before limiting X11 access. The reviewed libobs defaults to X11/EGL. Klipper selects Wayland when Qt and OBS expose the required interfaces. Check the [OBS platform and display API](https://github.com/obsproject/obs-studio/blob/33.0.3/libobs/obs-nix-platform.h) against Qt's active display before initializing video. Test with XWayland disabled. A successful PipeWire prompt alone does not establish that rendering works.
 
 ## AppImage build
 
@@ -133,11 +133,11 @@ Keep packaging recipes usable locally. A proposed layout is `packaging/common/` 
 | Pull request | Retain the native build and CTest. Validate affected recipes and run package checks with read-only permissions. |
 | Push to the default branch | Build enabled packages, run smoke tests and upload development artifacts with notices and corresponding source. |
 | Manual dispatch | Rebuild a selected format for compatibility testing. |
-| Version tag such as `v0.3.0` | Verify tag and project version, build and test each enabled format, then publish the tested artifacts together in a [GitHub Release](https://cli.github.com/manual/gh_release_create). |
+| Version tag such as `v0.3.0` | Verify tag and project version, build and test each enabled format, then upload the tested artifacts. Enable [GitHub Release](https://cli.github.com/manual/gh_release_create) publication after desktop validation. |
 
 Use separate build environments for the AppImage baseline and Flatpak SDK. Cache dependency builds by architecture, environment, source revisions, patches and options. Preserve the commit and CI run/attempt in the [build metadata](../cmake/GenerateBuildInfo.cmake). Provide verified checkout metadata explicitly when the sandbox receives a source archive without `.git`.
 
-The proposed `package-appimage.yml` job runs the staging script and uploads the finished image. For `package-flatpak.yml`, the [Flatpak builder action](https://github.com/flatpak/flatpak-github-actions) can build, test and upload the bundle. This example step assumes a checkout and a runner configured with the matching SDK.
+The proposed `appimage.yml` job runs the staging script and uploads the finished image. For `package-flatpak.yml`, the [Flatpak builder action](https://github.com/flatpak/flatpak-github-actions) can build, test and upload the bundle. This example step assumes a checkout and a runner configured with the matching SDK.
 
 ```yaml
 - name: Build Klipper Flatpak

@@ -92,7 +92,7 @@ bool RecordingEngine::setupVideoEncoder() {
 
 bool RecordingEngine::setup(const std::string &restoreToken) {
 
-    if (!context_.initialize(config_)) {
+    if (!context_.initialize(config_, paths_)) {
         return false;
     }
 
@@ -215,7 +215,7 @@ std::optional<int> RecordingEngine::takeRecordingStop() {
     if (result) {
         recording_ = false;
         if (*result == OBS_OUTPUT_SUCCESS && !audioRouting(config_).tracks &&
-            !finalizeVideoOnly(recording_path_))
+            !finalizeVideoOnly(recording_path_, paths_.ffmpeg))
             return OBS_OUTPUT_ERROR;
     }
     return result;
@@ -280,7 +280,7 @@ bool RecordingEngine::saveReplay() const {
 std::optional<bool> RecordingEngine::takeSaved() {
     if (!replay_output_ || !replay_output_->events().takeSaved())
         return {};
-    return audioRouting(config_).tracks != 0 || finalizeVideoOnly(lastReplayPath());
+    return audioRouting(config_).tracks != 0 || finalizeVideoOnly(lastReplayPath(), paths_.ffmpeg);
 }
 
 std::string RecordingEngine::lastReplayPath() const {

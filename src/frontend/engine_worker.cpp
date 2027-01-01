@@ -5,14 +5,14 @@
 #include "recording_engine/encoding/encoder_factory.h"
 
 #include "settings/preferences.h"
-#include <QStandardPaths>
 #include <QTemporaryFile>
 #include <QDir>
 #include <filesystem>
 
 namespace klipper {
 
-EngineWorker::EngineWorker(QObject *parent) : QObject(parent), timer_(new QTimer(this)) {
+EngineWorker::EngineWorker(const RuntimePaths &paths, QObject *parent)
+    : QObject(parent), engine_(paths), timer_(new QTimer(this)) {
     connect(timer_, &QTimer::timeout, this, &EngineWorker::poll);
 }
 
@@ -47,8 +47,7 @@ void EngineWorker::initializeEngine(const RecordingConfig &config, bool persist,
         finish();
         return;
     }
-    if (!config.capture_desktop_audio && !config.capture_microphone &&
-        QStandardPaths::findExecutable("ffmpeg").isEmpty()) {
+    if (!config.capture_desktop_audio && !config.capture_microphone && !engine_.hasFFmpeg()) {
         state_.message = "Video-only output requires FFmpeg. Install ffmpeg or enable audio.";
         finish();
         return;

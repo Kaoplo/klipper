@@ -34,7 +34,10 @@ namespace klipper {
 
 class RecordingEngine {
 public:
+    explicit RecordingEngine(const RuntimePaths &paths = RuntimePaths::native()) : paths_(paths) {}
     ~RecordingEngine();
+
+    bool hasFFmpeg() const { return !paths_.ffmpeg.empty(); }
 
     // Capture permission and source dimensions may still be pending on success.
     bool initialize(const RecordingConfig &config, const std::string &restoreToken = {});
@@ -70,6 +73,7 @@ public:
 private:
     bool setup(const std::string &restoreToken);
     bool setupVideoEncoder();
+    const RuntimePaths paths_;
     RecordingConfig config_;
     ObsContext context_;
 

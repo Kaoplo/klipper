@@ -9,6 +9,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 include(CTest)
+option(KLIPPER_PORTABLE "Use the bundled Linux runtime relative to klipper-gui" OFF)
 
 set(KLIPPER_BUILD_NUMBER "local" CACHE STRING "CI run number and attempt, or local")
 option(KLIPPER_REQUIRE_GIT_METADATA "Fail the build if Git metadata cannot be read" OFF)
@@ -33,6 +34,9 @@ add_custom_target(klipper_build_info
 if(NOT WIN32)
     find_package(PkgConfig REQUIRED)
     pkg_check_modules(GLIB REQUIRED glib-2.0)
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        pkg_check_modules(WAYLAND_CLIENT IMPORTED_TARGET wayland-client)
+    endif()
 endif()
 
 find_package(Qt6 REQUIRED COMPONENTS Widgets DBus)
@@ -71,6 +75,8 @@ add_library(recording_engine STATIC
         src/recording_engine/output/output_events.h
         src/recording_engine/output/video_only.cpp
         src/recording_engine/core/module_loader.h
+        src/recording_engine/core/runtime_paths.cpp
+        src/recording_engine/core/runtime_paths.h
         src/recording_engine/core/module_loader.cpp
         src/recording_engine/config/recording_config.h
         src/recording_engine/capture/capture_source.cpp
@@ -89,11 +95,16 @@ add_library(recording_engine STATIC
 
 target_include_directories(recording_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_include_directories(recording_engine SYSTEM PUBLIC ${OBS_INCLUDE_DIR})
-target_link_libraries(recording_engine PUBLIC ${OBS_LIB})
+target_link_libraries(recording_engine PUBLIC ${OBS_LIB} PRIVATE ${CMAKE_DL_LIBS})
 
 if(NOT WIN32)
     target_include_directories(recording_engine PUBLIC ${GLIB_INCLUDE_DIRS})
     target_link_libraries(recording_engine PUBLIC ${GLIB_LIBRARIES})
+endif()
+
+if(TARGET PkgConfig::WAYLAND_CLIENT)
+    target_link_libraries(recording_engine PRIVATE PkgConfig::WAYLAND_CLIENT)
+    target_compile_definitions(recording_engine PUBLIC KLIPPER_WAYLAND_CLIENT)
 endif()
 
 qt_add_resources(LAUNCHER_RESOURCE assets/launcher.qrc)
@@ -119,6 +130,13 @@ add_executable(klipper-gui
 )
 target_link_libraries(klipper-gui PRIVATE recording_engine Qt6::Widgets Qt6::DBus)
 add_dependencies(klipper-gui klipper_build_info)
+if(KLIPPER_PORTABLE)
+    if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        message(FATAL_ERROR "KLIPPER_PORTABLE requires Linux")
+    endif()
+    target_compile_definitions(klipper-gui PRIVATE KLIPPER_PORTABLE)
+    set_target_properties(klipper-gui PROPERTIES INSTALL_RPATH "$ORIGIN/../lib")
+endif()
 target_include_directories(klipper-gui PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 
 
@@ -148,6 +166,10 @@ install(FILES assets/512.png DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor
 
 if(BUILD_TESTING AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
     find_package(Qt6 REQUIRED COMPONENTS Test)
+    add_executable(klipper-runtime-tests tests/runtime_paths.cpp)
+    target_link_libraries(klipper-runtime-tests PRIVATE recording_engine Qt6::Test)
+    add_test(NAME runtime-paths COMMAND klipper-runtime-tests)
+
     add_executable(klipper-tests
         tests/regression.cpp
         tests/fake_obs.cpp

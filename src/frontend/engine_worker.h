@@ -32,7 +32,7 @@ struct EngineState {
 class EngineWorker : public QObject {
     Q_OBJECT
 public:
-    explicit EngineWorker(QObject *parent = nullptr);
+    explicit EngineWorker(const RuntimePaths &paths, QObject *parent = nullptr);
     void initializeEngine(const RecordingConfig &config, bool persist = false, bool selectScreen = false);
     void refreshDevices();
     void execute(Command command);

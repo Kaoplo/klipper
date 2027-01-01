@@ -5,5 +5,5 @@
 #include <string>
 
 namespace klipper {
-bool finalizeVideoOnly(const std::string &path);
+bool finalizeVideoOnly(const std::string &path, const std::string &ffmpeg);
 }
