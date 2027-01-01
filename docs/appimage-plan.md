@@ -27,7 +27,7 @@ Milestones 1–3 are implemented. The private dependency build has been verified
 - **Portable** uses `-DKLIPPER_PORTABLE=ON`. The real executable must live in `<prefix>/bin`. The installed GUI searches `$ORIGIN/../lib`. Startup checks the OBS libraries, two core effects, all six module binaries and their English locales, both helpers and FFmpeg. Internal library symlinks are supported. A link escaping the prefix fails validation. Klipper checks the loaded libobs and the two effect paths returned by libobs before starting capture.
 - **Graphics** uses a separate Wayland connection for each OBS session when Qt runs on Wayland and both libobs and the build support wayland-client. Sharing Qt's connection can dispatch stale OBS keyboard callbacks after saving settings. Other builds retain the OBS platform default. Verify a real Wayland session with XWayland disabled before advertising that configuration.
 
-Run from the repository root with the usual [native build prerequisites](../README.md#development-environment).
+Run from the repository root with the usual [native build prerequisites](linux-guide.md#development-environment).
 
 ```bash
 cmake -S . -B build/portable -G Ninja -DKLIPPER_PORTABLE=ON -DCMAKE_BUILD_TYPE=Release
