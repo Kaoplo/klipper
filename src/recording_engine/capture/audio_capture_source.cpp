@@ -1,6 +1,5 @@
-//
-// Created by kaoplo on 8/18/26.
-//
+// SPDX-FileCopyrightText: 2026-2027 Kaoplo
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "recording_engine/capture/audio_capture_source.h"
 

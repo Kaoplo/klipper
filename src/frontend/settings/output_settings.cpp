@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026-2027 Kaoplo
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 #include "output_settings.h"
 #include "preferences.h"
 #include "recording_engine/audio/audio_routing.h"

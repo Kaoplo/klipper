@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026-2027 Kaoplo
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 set(destination "${DESTINATION_DIR}/${HELPER_NAME}")
 file(MAKE_DIRECTORY "${DESTINATION_DIR}")
 

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026-2027 Kaoplo
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 #include "video_settings.h"
 #include "preferences.h"
 #include <QComboBox>

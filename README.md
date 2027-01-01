@@ -284,6 +284,8 @@ Windows support needs further work before build instructions can be provided: cu
 
 ## License
 
+Copyright © 2026–2027 Kaoplo
+
 Klipper is free software. You can redistribute it and modify it under the [GNU General Public License](LICENSE) as published by the Free Software Foundation, either version 3 or, at your option, any later version (`GPL-3.0-or-later`).
 
 Klipper uses [libobs and plugins](https://github.com/obsproject/obs-studio) developed by the [OBS Project](https://obsproject.com/) and its contributors. See [Third-party notices](THIRD_PARTY_NOTICES.md) for component credits, license terms and upstream sources.

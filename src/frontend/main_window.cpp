@@ -1,6 +1,5 @@
-//
-// Created by kaoplo on 8/12/26.
-//
+// SPDX-FileCopyrightText: 2026-2027 Kaoplo
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "frontend/main_window.h"
 
@@ -144,6 +143,12 @@ void MainWindow::showAbout() {
     auto *label = new QLabel(details, &dialog);
     label->setTextInteractionFlags(Qt::TextSelectableByMouse);
     layout->addWidget(label);
+
+    auto *credits = new QLabel(QStringLiteral("Copyright © 2026–2027 Kaoplo\n"
+                                              "Licensed under the GNU GPL v3 or later.\n\n"
+                                              "Powered by libobs and the OBS Project."), &dialog);
+    credits->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    layout->addWidget(credits);
 
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, &dialog);
     auto *copy = buttons->addButton("Copy build information", QDialogButtonBox::ActionRole);
