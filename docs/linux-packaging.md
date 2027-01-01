@@ -152,4 +152,4 @@ Grant `contents: write` only to the release job. Include Klipper's [license](../
 | GPU hardware | Test NVIDIA NVENC and AMD or Intel VA-API alongside software encoding. Verify detection and behavior when a driver or encoder is unavailable. |
 | Upgrade and removal | Replace the AppImage or update the Flatpak. Check settings, launcher, permissions and clip access. Verify removal leaves recordings intact and document any optional host integration to remove. |
 
-The existing [regression and desktop checks](../README.md#checks) are the baseline. Offscreen tests use simulated devices. Reserve live capture, portal interactions and hardware checks for suitable graphical runners or documented manual release tests.
+The existing [regression and desktop checks](linux-guide.md#checks) are the baseline. Offscreen tests use simulated devices. Reserve live capture, portal interactions and hardware checks for suitable graphical runners or documented manual release tests.

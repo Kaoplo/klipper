@@ -109,6 +109,6 @@ The build also uses NVIDIA's [NVENC headers](https://github.com/FFmpeg/nv-codec-
 
 ## Build versions and sources
 
-The [Klipper repository](https://github.com/Kaoplo/klipper) contains the application source and build instructions. **About** identifies the Klipper revision. Each GitHub Actions archive includes `build-packages.txt`, which records the Arch Linux package versions used for that build. The OBS links above refer to the reviewed 33.0.3 source tree. The rolling CI environment may use a different release.
+The repository contains the application source. Build instructions are in the [Linux guide](docs/linux-guide.md). **About** identifies the Klipper revision. Each GitHub Actions archive includes `build-packages.txt`, which records the Arch Linux package versions used for that build. The OBS links above refer to the reviewed 33.0.3 source tree. The rolling CI environment may use a different release.
 
 For the helpers, look up the recorded `obs-studio` package version in the [Arch packaging history](https://gitlab.archlinux.org/archlinux/packaging/packages/obs-studio/-/commits/main). The corresponding package recipe identifies upstream inputs, build options and distribution patches. These references identify upstream projects and build inputs. The inventory alone does not provide the complete corresponding source for a binary distribution.

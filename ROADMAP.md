@@ -6,7 +6,7 @@ Klipper 1.0 focuses on making recording and replay settings easier to control, e
 
 ### Priority 1 — Address the codebase analysis findings
 
-Implemented the improvement plan from the [codebase analysis](docs/analysis.md). See the [regression tests and desktop checks](README.md#checks) for verification.
+Implemented the improvement plan from the [codebase analysis](docs/analysis.md). See the [regression tests and desktop checks](docs/linux-guide.md#checks) for verification.
 
 - [x] Preserve microphone and encoder choices when saving settings.
 - [x] Release resources after failed startup so users can retry safely.
