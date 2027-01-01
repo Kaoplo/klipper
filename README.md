@@ -90,7 +90,7 @@ cd klipper-linux-x86_64/bin
 ./klipper-gui
 ```
 
-The archive includes the application executable, the `obs-ffmpeg-mux` and `obs-nvenc-test` helpers, artwork, this README, and a `build-packages.txt` inventory of the build environment. The tar archive preserves executable permissions.
+The archive includes the application executable, the `obs-ffmpeg-mux` and `obs-nvenc-test` helpers, artwork, this README, license texts, [third-party notices](THIRD_PARTY_NOTICES.md) and a `build-packages.txt` inventory of the build environment. The tar archive preserves executable permissions.
 
 This is a dynamically linked development build for an up-to-date Arch Linux/CachyOS system. Install the runtime packages (`qt6-base`, `glib2`, and `obs-studio`) and configure capture services as described above; shared libraries and OBS plugins are not bundled. Other distributions may have incompatible library versions. The container uses rolling Arch packages, with the exact versions recorded in each artifact. CI verifies compilation, offscreen regression tests and packaging; it does not run graphical recording tests or publish GitHub Releases.
 
@@ -284,4 +284,6 @@ Windows support needs further work before build instructions can be provided: cu
 
 ## License
 
-This repository currently has no project license file. Third-party dependencies retain their own licenses; no license for klipper itself is declared here.
+Klipper is free software. You can redistribute it and modify it under the [GNU General Public License](LICENSE) as published by the Free Software Foundation, either version 3 or, at your option, any later version (`GPL-3.0-or-later`).
+
+Klipper uses [libobs and plugins](https://github.com/obsproject/obs-studio) developed by the [OBS Project](https://obsproject.com/) and its contributors. See [Third-party notices](THIRD_PARTY_NOTICES.md) for component credits, license terms and upstream sources.
