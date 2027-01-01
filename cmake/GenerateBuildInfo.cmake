@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026-2027 Kaoplo
+# SPDX-License-Identifier: GPL-3.0-or-later
+
 set(GIT_SHA "unknown")
 set(GIT_SHORT_SHA "unknown")
 set(GIT_SUFFIX "")

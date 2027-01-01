@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026-2027 Kaoplo
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 #include <QtTest>
 #include "fake_obs.h"
 #include "frontend/engine_worker.h"

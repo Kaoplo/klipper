@@ -1,6 +1,6 @@
-//
-// Created by kaoplo on 2026. 07. 29..
-//
+// SPDX-FileCopyrightText: 2026-2027 Kaoplo
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 #include "recording_engine/core/obs_context.h"
 #include "recording_engine/core/module_loader.h"
 #include "recording_engine/config/recording_config.h"

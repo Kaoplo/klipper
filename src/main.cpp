@@ -1,6 +1,5 @@
-//
-// Created by kaoplo on 2026. 07. 26..
-//
+// SPDX-FileCopyrightText: 2026-2027 Kaoplo
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "recording_engine/recording_engine.h"
 

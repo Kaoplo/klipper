@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026-2027 Kaoplo
+// SPDX-License-Identifier: GPL-3.0-or-later
+
 #include "frontend/settings/shortcut_settings.h"
 #include "frontend/shortcuts/global_shortcuts.h"
 #include <QDBusMetaType>
