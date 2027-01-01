@@ -6,11 +6,11 @@ Klipper is licensed under [GPL-3.0-or-later](LICENSE). The following projects re
 
 Klipper uses **libobs**, the recording engine developed by the [OBS Project](https://obsproject.com/) and its contributors. We thank the OBS developers for the screen capture, audio, encoding, recording and replay technology that powers Klipper. Klipper is an independent project with no affiliation with or endorsement by the OBS Project.
 
-[OBS Studio](https://github.com/obsproject/obs-studio) is distributed under the [GNU GPL version 2](LICENSES/GPL-2.0-or-later.txt) or any later version (`GPL-2.0-or-later)), with separate notices for individual files. See the [upstream license declaration](https://github.com/obsproject/obs-studio/blob/33.0.3/README.rst) and [libobs header](https://github.com/obsproject/obs-studio/blob/33.0.3/libobs/obs.h). Copyright © 2023 Lain Bailey and other OBS contributors, as credited in the respective source files.
+[OBS Studio](https://github.com/obsproject/obs-studio) is distributed under the [GNU GPL version 2](LICENSES/GPL-2.0-or-later.txt) or any later version (`GPL-2.0-or-later`), with separate notices for individual files. See the [upstream license declaration](https://github.com/obsproject/obs-studio/blob/33.0.3/README.rst) and [libobs header](https://github.com/obsproject/obs-studio/blob/33.0.3/libobs/obs.h). Copyright © 2023 Lain Bailey and other OBS contributors, as credited in the respective source files.
 
 ### Helpers included in the Linux build
 
-Klipper copies these executables from the build system's OBS installation without modifying them.
+The native build copies these executables from the build system's OBS installation. The experimental portable build compiles both from the pinned OBS sources.
 
 | Executable | Purpose | Upstream source |
 | --- | --- | --- |
@@ -100,6 +100,12 @@ LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
+
+## Private recording dependencies
+
+The [portable build](docs/appimage-plan.md#milestone-3--private-dependencies) uses [x264](https://github.com/mirror/x264/blob/c24e06c2e184345ceb33eb20a15d1024d9fd3497/x264.h) from the x264 project and contributors, under GPL-2.0-or-later. Its FFmpeg build enables GPL components including x264. See the [FFmpeg license overview](https://ffmpeg.org/legal.html) and the license files in the exact source archives.
+
+The build also uses NVIDIA's [NVENC headers](https://github.com/FFmpeg/nv-codec-headers/blob/n13.0.19.0/include/ffnvcodec/nvEncodeAPI.h) and Troy D. Hanson's [uthash](https://github.com/troydhanson/uthash/blob/v2.3.0/src/uthash.h). The respective headers contain their copyright and permission notices.
 
 ## Build versions and sources
 

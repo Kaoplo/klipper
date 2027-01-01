@@ -29,18 +29,9 @@ Keep this job for fast native development checks. Build each portable package in
 
 ### Build a matching set of components
 
-Start with [OBS 33.0.3](https://github.com/obsproject/obs-studio/tree/33.0.3) as a candidate. Pin a reviewed commit, its required submodules and archive checksums. Build the headers, core library, graphics backend, modules, helpers and data together. Compile Klipper against that installation. Pin compatible FFmpeg and x264 sources and record all flags and patches.
+The [milestone 3 build](appimage-plan.md#milestone-3--private-dependencies) compiles [OBS 33.0.3](https://github.com/obsproject/obs-studio/tree/33.0.3), x264 and FFmpeg from pinned archives. Run `packaging/common/build-private.sh` to build and check the private installation. The native Arch build continues using system packages.
 
-These are candidate OBS CMake options for [the frontend](https://github.com/obsproject/obs-studio/blob/33.0.3/frontend/CMakeLists.txt) and [core modules](https://github.com/obsproject/obs-studio/blob/33.0.3/plugins/CMakeLists.txt).
-
-```text
--DENABLE_FRONTEND=OFF
--DENABLE_CORE_MODULES=ON
--DENABLE_PIPEWIRE=ON
--DENABLE_NVENC=ON
-```
-
-Check the configure summary and installed files. These switches alone do not select exactly six modules. Disable unused features where supported and stage an explicit list of outputs. Omit the Studio GUI, browser, scripting, WebSocket server, virtual camera, streaming services and unrelated sources. Some upstream submodules may still be necessary at configure time.
+[build-obs.sh](../packaging/common/build-obs.sh) disables the Studio frontend and limits the extracted source tree to six core modules before configuring CMake. Preserve this change in the corresponding source archive. Stage only the runtime files below. Exclude the development headers, test utilities and unused frontend API library.
 
 ### Files to stage
 
