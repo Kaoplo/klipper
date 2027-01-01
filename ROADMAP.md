@@ -45,6 +45,20 @@ Implemented the improvement plan from the [codebase analysis](docs/analysis.md).
 #### Portable distribution
 
 - [ ] Evaluate AppImage for Linux and equivalent formats for other platforms. Test OBS helpers, plugins, desktop integration and shortcut registration on a clean system.
+- [ ] Options to start with the OS and automatically start instant replay
+
+### Overlay
+
+- [ ] Draw an overlay over the monitor with Wayland
+- [ ] Draw on overlay over the monitor with X11
+- [ ] Hook into a fullscreen game and draw the overlay over the game
+
+#### Overlay features
+
+- [ ] Toggle recording and instant replay
+- [ ] Configure quick settings: Audio, replay length, bitrate, framerate, etc
+- [ ] A constant (toggleable) icon in one of the monitor corner that shows recording/instant replay, and mic enabled statuses
+- [ ] Clip library, with the ability to quickly view a clip
 
 ## Longer-term ideas
 
@@ -52,7 +66,7 @@ Implemented the improvement plan from the [codebase analysis](docs/analysis.md).
 
 - Show a brief in-game overlay when recording or instant replay starts or stops, or when a clip is saved.
 - Let users watch a clip immediately after saving it to review what just happened.
-- Investigate whether a Monado overlay could bring Klipper controls into VR.
+- Figure out how this could be implemented in an OpenXR overlay for clipping inside of VR
 
 ### Clip management and editing
 
