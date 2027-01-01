@@ -71,7 +71,7 @@ See the [AppImage implementation plan](docs/appimage-plan.md) and [Linux packagi
 - [x] Include OBS credits, [third-party notices](THIRD_PARTY_NOTICES.md) and license texts in the repository and native CI archive.
 - [ ] Add credits and license links to About. Include updated notices and license texts in portable packages.
 - [ ] Provide matching source for distributed builds, including the existing CI helpers.
-- [ ] Pin OBS, FFmpeg and x264 sources, submodules, build flags and patches. Build OBS without the Studio frontend.
+- [x] Pin OBS, FFmpeg, x264 and required headers. Build the six OBS modules without the Studio frontend, verify private linkage and test H.264/AAC muxing and video-only remuxing.
 - [x] Separate native and portable runtime discovery. Test relocatable OBS paths, bundled helpers and FFmpeg selection.
 - [x] Embed the icon fallback and support installing and updating AppImage launchers. Test moves, replacements and custom entries against a simulated portal.
 - [ ] Verify the OBS graphics backend on Wayland without XWayland.

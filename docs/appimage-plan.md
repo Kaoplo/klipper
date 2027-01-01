@@ -6,7 +6,7 @@ The first deliverable is a GitHub Actions artifact. Public release publication, 
 
 ## Milestones
 
-Milestones 1 and 2 are implemented and covered by automated tests. Milestones 3–8 remain planned. Recording on a clean machine and real desktop integration with a mounted AppImage still need verification.
+Milestones 1–3 are implemented. The private dependency build has been verified on CachyOS x86-64. Milestones 4–8 remain planned. Recording on a clean machine and real desktop integration with a mounted AppImage still need verification.
 
 | Step | Deliverable | Acceptance check |
 | --- | --- | --- |
@@ -51,13 +51,25 @@ The [launcher implementation](../src/frontend/shortcuts/desktop_launcher.cpp) us
 
 ## Milestone 3 — Private dependencies
 
-Use Ubuntu 24.04 LTS as the initial build baseline. Build all bundled components against that baseline and check their required symbol versions. The initial candidate [OBS 33.0.3 requires FFmpeg 8.0](https://github.com/obsproject/obs-studio/blob/33.0.3/libobs/CMakeLists.txt), while [Ubuntu 24.04 supplies FFmpeg 6.1](https://packages.ubuntu.com/noble/ffmpeg). Build a compatible FFmpeg, including its command-line tool. Select a Wayland-capable Qt 6.5 or newer for the portable build.
+Run the [private build](../packaging/common/build-private.sh) from the repository root on Linux x86-64. It writes only to the ignored `build/private/` tree and leaves the default developer build alone.
 
-The following scripts are planned. Record each build option and verify that Klipper links against the resulting private installation.
+```bash
+JOBS=4 packaging/common/build-private.sh
+# Repeat the checks without recompiling
+packaging/common/verify-private.sh
+```
 
-- `packaging/common/dependencies.sh` records source revisions, checksums and tool versions. Verify downloads and include required OBS submodules.
-- `packaging/common/build-ffmpeg.sh` builds x264 and FFmpeg. Check software H.264, AAC, MP4 muxing and stream copying. Preserve applicable VA-API, HEVC and AV1 support. Exclude nonredistributable builds.
-- `packaging/common/build-obs.sh` builds libobs, OpenGL, the six [selected modules](linux-packaging.md#files-to-stage), both helpers and data from one revision. Disable the Studio frontend. Compile Klipper against that installation.
+Use a checkout path without spaces for the upstream Make builds. Install a C/C++ toolchain, Bash, Make, CMake 3.28+, extra-cmake-modules, Ninja, NASM, pkg-config, curl, tar, gzip, xz, binutils and the usual GNU utilities. The scripts need development files for Qt 6 Widgets and D-Bus, GLib/GIO, SIMDe, Jansson, zlib, libuuid, X11/XCB (Composite, RandR, SHM, XFixes and Xinerama), Wayland, xkbcommon, OpenGL/EGL, PipeWire, PulseAudio, libdrm, libpci, VA-API and SVT-AV1. The private build supplies OBS, x264 and FFmpeg. Use a fresh build tree after changing source pins or toolchains.
+
+### Inputs and outputs
+
+- [dependencies.sh](../packaging/common/dependencies.sh) pins x264 at `c24e06c2`, FFmpeg 8.1.4, OBS 33.0.3 at `f2aa9ce6`, nv-codec-headers 13.0.19.0 and uthash 2.3.0. It checks SHA-256 before extraction, including cached downloads. Keep `downloads/` for the eventual source archive.
+- [build-ffmpeg.sh](../packaging/common/build-ffmpeg.sh) builds shared x264 and a recording-focused FFmpeg with GPL support enabled. It includes the FFmpeg command and ffprobe for tests. The selected encoders include libx264, AAC, SVT-AV1 and VA-API H.264, HEVC and AV1. Host libraries still provide VA-API and SVT-AV1.
+- [build-obs.sh](../packaging/common/build-obs.sh) replaces the module list in the extracted OBS source with the [six required modules](linux-packaging.md#files-to-stage). This skips the browser and WebSocket submodule checks. The remaining upstream submodule is Windows-only. Studio, scripting and SRT/RIST output are disabled. The headers, libraries, modules, data and both helpers install under `build/private/prefix/`.
+- [build-klipper.sh](../packaging/common/build-klipper.sh) compiles `build/private/klipper-build/klipper-gui` in portable mode with explicit private OBS paths. Rerun this step alone after editing Klipper. The build directory lacks the final AppDir layout.
+- [verify-private.sh](../packaging/common/verify-private.sh) inspects linkage and symbols with the private library directory first, checks module data, helpers, license inputs and encoder availability, then encodes a synthetic H.264/AAC MP4 and copies its video stream into a second MP4. Inspect `build/private/linkage.txt` and `build/private/build-info.txt` for the resulting library paths and tool versions. These checks do not require recording the desktop or GPU access.
+
+The release target remains Ubuntu 24.04 LTS. [OBS 33.0.3 requires FFmpeg 8.0](https://github.com/obsproject/obs-studio/blob/33.0.3/libobs/CMakeLists.txt), while [Ubuntu 24.04 supplies FFmpeg 6.1](https://packages.ubuntu.com/noble/ffmpeg). Repeat the build on that baseline with Wayland-capable Qt 6.5 or newer and check symbol versions before claiming compatibility. Review all transitive libraries and notices during staging and redistribution.
 
 ## Milestone 4 — Standalone AppDir
 
