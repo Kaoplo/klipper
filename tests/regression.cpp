@@ -18,29 +18,69 @@
 #include "frontend/settings/preferences.h"
 #include "recording_engine/audio/audio_routing.h"
 
+#if defined(KLIPPER_WAYLAND_CLIENT) && defined(ENABLE_WAYLAND)
+#include <obs/obs-nix-platform.h>
+#include <sys/socket.h>
+#include <unistd.h>
+#endif
+
 using namespace klipper;
 
 class Regression : public QObject {
     Q_OBJECT
     QTemporaryDir directory;
     RecordingConfig config;
+    RuntimePaths paths;
 private slots:
     void initTestCase() {
         QVERIFY(directory.isValid());
         QSettings::setPath(QSettings::NativeFormat, QSettings::UserScope, directory.path());
-        config.plugin_bin_dir = directory.path().toStdString();
-        config.replay_buffer_directory = config.plugin_bin_dir;
-        config.recording_directory = config.plugin_bin_dir;
+        paths = RuntimePaths::native(directory.path().toStdString());
+        config.replay_buffer_directory = directory.path().toStdString();
+        config.recording_directory = directory.path().toStdString();
         config.base_width = 2560;
         config.base_height = 1440;
     }
+
+#if defined(KLIPPER_WAYLAND_CLIENT) && defined(ENABLE_WAYLAND)
+    void waylandDisplayPerSession() {
+        const auto previous = obs_get_nix_platform();
+        const auto socket = qgetenv("WAYLAND_SOCKET");
+        const auto restore = qScopeGuard([&] {
+            obs_set_nix_platform(previous);
+            if (socket.isNull())
+                qunsetenv("WAYLAND_SOCKET");
+            else
+                qputenv("WAYLAND_SOCKET", socket);
+            fake::failure = fake::Failure::None;
+        });
+        obs_set_nix_platform(OBS_NIX_PLATFORM_WAYLAND);
+        ObsContext context;
+        for (auto failure : {fake::Failure::None, fake::Failure::Video, fake::Failure::None}) {
+            // libwayland consumes the supplied socket. Fake OBS needs no compositor.
+            int sockets[2];
+            QVERIFY(socketpair(AF_UNIX, SOCK_STREAM, 0, sockets) == 0);
+            const auto closePeer = qScopeGuard([&] { close(sockets[1]); });
+            qputenv("WAYLAND_SOCKET", QByteArray::number(sockets[0]));
+            fake::failure = failure;
+            QCOMPARE(context.initialize(config, paths), failure == fake::Failure::None);
+            if (context.isInitialized()) {
+                QVERIFY(obs_get_nix_platform_display() != nullptr);
+                context.shutdown();
+            }
+            QVERIFY(obs_get_nix_platform_display() == nullptr);
+            char byte;
+            QCOMPARE(recv(sockets[1], &byte, 1, MSG_DONTWAIT), 0);
+        }
+    }
+#endif
 
     void screenSelection() {
         QSettings preferences("klipper", "klipper");
         QVERIFY(preferences.fileName().startsWith(directory.path() + "/"));
         auto c = config;
         QVERIFY(loadPreferences(c).remember_screen);
-        EngineWorker worker;
+        EngineWorker worker(paths);
         EngineState state;
         connect(&worker, &EngineWorker::stateChanged, this, [&](EngineState next) { state = next; });
         worker.initializeEngine(c);
@@ -86,7 +126,7 @@ private slots:
     }
 
     void retryAndFallback() {
-        EngineWorker worker;
+        EngineWorker worker(paths);
         EngineState state;
         connect(&worker, &EngineWorker::stateChanged, this, [&](EngineState next) { state = next; });
         QVERIFY(storeRestoreToken("expired"));
@@ -239,7 +279,7 @@ private slots:
     void preferences() {
         QSettings store("klipper", "klipper");
         QVERIFY(store.fileName().startsWith(directory.path() + "/"));
-        EngineWorker worker;
+        EngineWorker worker(paths);
         auto requested = config;
         requested.recording_directory = directory.filePath("Custom").toStdString();
         requested.replay_buffer_directory = directory.filePath("Custom/Replays").toStdString();
@@ -284,7 +324,7 @@ private slots:
     void audioRoutingAndOutput() {
         auto c = config;
         c.capture_desktop_audio = c.capture_microphone = true;
-        RecordingEngine engine;
+        RecordingEngine engine(paths);
         const auto check = [&](AudioTrackMode mode, std::vector<unsigned> masks, unsigned count) {
             fake::mixers.clear();
             fake::attached.clear();
@@ -350,7 +390,7 @@ private slots:
                             "ffmpeg_vaapi_tex",   "hevc_ffmpeg_vaapi",
                             "obs_nvenc_h264_tex", "ffmpeg_hevc_nvenc",
                             "av1_ffmpeg_vaapi",   "unknown"};
-        EngineWorker worker;
+        EngineWorker worker(paths);
         EncoderChoices choices;
         connect(&worker, &EngineWorker::configured, this,
                 [&](RecordingConfig, EncoderChoices available) { choices = available; });
@@ -403,7 +443,7 @@ private slots:
 
     void retryAfterFailure() {
         using F = fake::Failure;
-        RecordingEngine engine;
+        RecordingEngine engine(paths);
         for (auto failure : {F::Video, F::Audio, F::Screen, F::Encoder, F::File, F::Replay}) {
             fake::failure = failure;
             QVERIFY(!engine.initialize(config));
@@ -417,7 +457,7 @@ private slots:
     }
 
     void worker() {
-        EngineWorker worker;
+        EngineWorker worker(paths);
         EngineState state;
         connect(&worker, &EngineWorker::stateChanged, this, [&](EngineState next) { state = next; });
         config.capture_microphone = true;

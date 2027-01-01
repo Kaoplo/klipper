@@ -13,54 +13,29 @@ namespace fs = std::filesystem;
 
 namespace klipper {
 
-namespace {
+void ModuleLoader::load(const std::string &bin_dir, const std::string &data_root,
+                        const std::vector<std::string> &wanted) {
 #if defined(_WIN32)
-    constexpr const char *kPluginExtension = ".dll";
+    constexpr auto extension = ".dll";
 #else
-    constexpr const char *kPluginExtension = ".so";
+    constexpr auto extension = ".so";
 #endif
-}
-
-    void ModuleLoader::load(const std::string &bin_dir,
-                             const std::string &data_root,
-                             const std::vector<std::string> &wanted)
-{
-    printf("ModuleLoader: scanning bin_dir='%s'\n", bin_dir.c_str());
-
-    if (!fs::exists(bin_dir)) {
-        fprintf(stderr, "Plugin bin dir not found: %s\n", bin_dir.c_str());
-        return;
-    }
-
-    size_t entries_seen = 0;
-    for (auto &entry : fs::directory_iterator(bin_dir)) {
-        entries_seen++;
-        if (entry.path().extension() != kPluginExtension)
+    for (const auto &name : wanted) {
+        const auto binary = (fs::path(bin_dir) / (name + extension)).string();
+        const auto data = (fs::path(data_root) / name).string();
+        if (!fs::is_regular_file(binary)) {
+            fprintf(stderr, "OBS module not found: %s\n", binary.c_str());
             continue;
-
-        std::string stem = entry.path().stem().string();
-        bool is_wanted = false;
-        for (auto &w : wanted) {
-            if (stem == w) {
-                is_wanted = true;
-                break;
-            }
         }
-        if (!is_wanted)
-            continue;
-
-        std::string data_dir = data_root + "/" + stem;
         obs_module_t *module = nullptr;
-        int code = obs_open_module(&module, entry.path().c_str(), data_dir.c_str());
+        const int code = obs_open_module(&module, binary.c_str(), data.c_str());
         if (code != MODULE_SUCCESS || !module) {
-            fprintf(stderr, "Failed to open module %s (code %d)\n", stem.c_str(), code);
+            fprintf(stderr, "Failed to open OBS module %s (code %d)\n", binary.c_str(), code);
             continue;
         }
-        if (!obs_init_module(module)) {
-            fprintf(stderr, "Failed to init module %s\n", stem.c_str());
-        }
+        if (!obs_init_module(module))
+            fprintf(stderr, "Failed to initialize OBS module %s (data: %s)\n", binary.c_str(), data.c_str());
     }
-
 }
 
 void ModuleLoader::printRegisteredTypes() {

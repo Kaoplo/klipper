@@ -36,23 +36,20 @@ The Linux regression tests also require Qt 6 Test. Use `-DBUILD_TESTING=OFF` for
 Install the development dependencies:
 
 ```bash
-sudo pacman -Syu --needed base-devel git cmake ninja pkgconf dbus qt6-base glib2 simde obs-studio ffmpeg
+sudo pacman -Syu --needed base-devel git cmake ninja pkgconf dbus qt6-base glib2 wayland simde obs-studio ffmpeg
 ```
 
 Arch's native OBS package includes the libobs headers, runtime plugins, and helper executables. See the [package file list](https://archlinux.org/packages/extra/x86_64/obs-studio/files/) for installed paths.
 
-For Wayland capture, use a working PipeWire session and `xdg-desktop-portal` with the backend appropriate to your desktop. OBS lists desktop portal implementations as dependencies for Wayland capture in its [Arch package information](https://archlinux.org/packages/extra/x86_64/obs-studio/). Desktop and microphone audio also need a PulseAudio-compatible service, such as `pipewire-pulse`.
+For native Wayland rendering, install the wayland-client development files before configuring CMake. For Wayland capture, use a working PipeWire session and `xdg-desktop-portal` with the backend appropriate to your desktop. OBS lists desktop portal implementations as dependencies for Wayland capture in its [Arch package information](https://archlinux.org/packages/extra/x86_64/obs-studio/). Desktop and microphone audio also need a PulseAudio-compatible service, such as `pipewire-pulse`.
 
 ### Other Linux distributions
 
 Install equivalent compiler, CMake, Qt 6 Widgets and D-Bus, GLib, libobs development, and native OBS runtime packages through your distribution. A Flatpak OBS installation alone does not provide the host development environment expected by this build.
 
-Klipper automatically uses the newer `/usr/lib/obs-modules/core` and `/usr/share/obs/obs-modules/core` layout when the core FFmpeg plugin is present there. Check these defaults in [recording_config.h](src/recording_engine/config/recording_config.h) and change them if your distribution installs OBS elsewhere:
+Native builds use `/usr/lib/obs-modules/core` and `/usr/share/obs/obs-modules/core` when the core FFmpeg plugin is present there. Otherwise they use `/usr/lib/obs-plugins` and `/usr/share/obs/obs-plugins`. [RuntimePaths](src/recording_engine/core/runtime_paths.cpp) handles discovery separately from recording settings.
 
-```cpp
-std::string plugin_bin_dir = "/usr/lib/obs-plugins";
-std::string plugin_data_dir = "/usr/share/obs/obs-plugins";
-```
+The [AppImage plan](docs/appimage-plan.md) describes the experimental Linux portable build. It requires a staged runtime. Keep `KLIPPER_PORTABLE` off for normal development.
 
 The compiler must be able to resolve `<obs/obs.h>`, and CMake must find the `obs` library. For a custom Qt installation, pass `-DCMAKE_PREFIX_PATH=/path/to/Qt/6.x/compiler` when configuring. The build currently locates libobs with `find_library`, so custom OBS installations may also need `-DOBS_INCLUDE_DIR=/path/to/include` and `-DOBS_LIB=/absolute/path/to/libobs.so`.
 

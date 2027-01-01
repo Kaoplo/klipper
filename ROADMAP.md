@@ -64,7 +64,7 @@ The proposed sequence starts with a Linux x86-64 AppImage to test native gaming 
 
 ### Phase 1 — Portable native release
 
-See [Linux packaging](docs/linux-packaging.md).
+See the [AppImage implementation plan](docs/appimage-plan.md) and [Linux packaging guide](docs/linux-packaging.md).
 
 - [x] License Klipper under [`GPL-3.0-or-later`](README.md#license).
 - [ ] Review contributor and asset rights and confirm license compatibility for the bundled dependencies.
@@ -72,7 +72,8 @@ See [Linux packaging](docs/linux-packaging.md).
 - [ ] Add credits and license links to About. Include updated notices and license texts in portable packages.
 - [ ] Provide matching source for distributed builds, including the existing CI helpers.
 - [ ] Pin OBS, FFmpeg and x264 sources, submodules, build flags and patches. Build OBS without the Studio frontend.
-- [ ] Make library, plugin, data and icon discovery independent of the working directory. Retain native development paths and verify the OBS graphics backend on Wayland without XWayland.
+- [x] Separate native and portable runtime discovery. Test relocatable OBS paths, bundled helpers and FFmpeg selection.
+- [ ] Embed the icon fallback, handle AppImage launcher paths and verify the OBS graphics backend on Wayland without XWayland.
 - [ ] Stage libobs, its OpenGL backend, the six selected Linux modules, effects, translations, both helpers, the FFmpeg command, Qt plugins and required shared libraries.
 - [ ] Build an AppImage on the oldest supported Linux baseline. Use a stable launcher path and verify desktop integration and global shortcuts after restart.
 - [ ] Keep the Arch regression job. Add GitHub Actions package checks on pull requests, automatic builds on the default branch and manual builds. Cache pinned dependencies and preserve build metadata.

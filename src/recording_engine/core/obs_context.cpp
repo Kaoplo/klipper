@@ -6,23 +6,15 @@
 #include "recording_engine/config/recording_config.h"
 
 #include <obs/obs.h>
+#if defined(KLIPPER_WAYLAND_CLIENT) && defined(ENABLE_WAYLAND)
+#include <obs/obs-nix-platform.h>
+#include <wayland-client.h>
+#endif
 
 #include <cstdio>
-#include <filesystem>
 #include <iostream>
-#include <vector>
 
 namespace klipper {
-namespace {
-#if defined(_WIN32)
-const std::vector<std::string> kWantedModules = {"win-capture", "win-wasapi", "obs-x264",
-                                                 "obs-ffmpeg",  "obs-nvenc",  "obs-qsv11"};
-#else
-const std::vector<std::string> kWantedModules = {
-    "linux-capture", "linux-pipewire", "linux-pulseaudio", "obs-x264", "obs-ffmpeg", "obs-nvenc",
-};
-#endif
-} // namespace
 
 ObsContext::~ObsContext() {
     shutdown();
@@ -63,18 +55,31 @@ void ObsContext::log_callback(int log_level, const char *format, va_list args, v
     printf("\n");
 }
 
-bool ObsContext::initialize(const RecordingConfig &config) {
+bool ObsContext::initialize(const RecordingConfig &config, const RuntimePaths &paths) {
     shutdown();
     base_set_log_handler(log_callback, nullptr);
 
-    if (!obs_startup("en_US", nullptr, nullptr)) {
+#if defined(KLIPPER_WAYLAND_CLIENT) && defined(ENABLE_WAYLAND)
+    // libobs leaves keyboard listeners on the display after freeing their
+    // state. Never let Qt dispatch those callbacks after an engine restart.
+    if (obs_get_nix_platform() == OBS_NIX_PLATFORM_WAYLAND) {
+        display_ = wl_display_connect(nullptr);
+        if (!display_) {
+            std::cerr << "failed to open Wayland display for OBS\n";
+            return false;
+        }
+        obs_set_nix_platform_display(display_);
+    }
+#endif
+    if (!obs_startup("en-US", nullptr, nullptr)) {
+        shutdown();
         std::cerr << "failed to initialize obs core\n";
         return false;
     }
 
     started_ = true;
     try {
-        if (configure(config)) {
+        if (configure(config, paths)) {
             initialized_ = true;
             return true;
         }
@@ -85,13 +90,13 @@ bool ObsContext::initialize(const RecordingConfig &config) {
     return false;
 }
 
-bool ObsContext::configure(const RecordingConfig &config) {
+bool ObsContext::configure(const RecordingConfig &config, const RuntimePaths &paths) {
     startGlibMainLoop();
 
     // obs_reset_video/audio MUST happen before modules load
     // some modules need the graphics context to already exist
     obs_video_info ovi = {};
-    ovi.graphics_module = config.graphics_module.c_str();
+    ovi.graphics_module = paths.graphicsModule.c_str();
     ovi.fps_num = config.fps_num;
     ovi.fps_den = config.fps_den;
     ovi.base_width = config.base_width;
@@ -117,14 +122,7 @@ bool ObsContext::configure(const RecordingConfig &config) {
         return false;
     }
 
-    auto bin = config.plugin_bin_dir;
-    auto data = config.plugin_data_dir;
-    if (bin == "/usr/lib/obs-plugins" && data == "/usr/share/obs/obs-plugins" &&
-        std::filesystem::exists("/usr/lib/obs-modules/core/obs-ffmpeg.so")) {
-        bin = "/usr/lib/obs-modules/core";
-        data = "/usr/share/obs/obs-modules/core";
-    }
-    ModuleLoader::load(bin, data, kWantedModules);
+    ModuleLoader::load(paths.pluginDirectory.string(), paths.pluginData.string(), RuntimePaths::modules);
     obs_post_load_modules();
     ModuleLoader::printRegisteredTypes();
 
@@ -132,11 +130,18 @@ bool ObsContext::configure(const RecordingConfig &config) {
 }
 
 void ObsContext::shutdown() {
-    if (!started_)
-        return;
-    stopGlibMainLoop();
-    obs_shutdown();
-    started_ = false;
-    initialized_ = false;
+    if (started_) {
+        stopGlibMainLoop();
+        obs_shutdown();
+        started_ = false;
+        initialized_ = false;
+    }
+#if defined(KLIPPER_WAYLAND_CLIENT) && defined(ENABLE_WAYLAND)
+    if (display_) {
+        obs_set_nix_platform_display(nullptr);
+        wl_display_disconnect(display_);
+        display_ = nullptr;
+    }
+#endif
 }
 } // namespace klipper

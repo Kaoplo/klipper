@@ -6,7 +6,13 @@
 #include "build_info.h"
 
 #include <QApplication>
+#include <QMessageBox>
 #include <iostream>
+#include <stdexcept>
+
+#if defined(KLIPPER_WAYLAND_CLIENT) && defined(ENABLE_WAYLAND)
+#include <obs/obs-nix-platform.h>
+#endif
 
 int main(int argc, char *argv[])
 {
@@ -18,7 +24,28 @@ int main(int argc, char *argv[])
     std::cout << klipper::build::summary << '\n'
               << klipper::build::details << std::endl;
 
-    klipper::MainWindow window;
+    klipper::RuntimePaths paths;
+    try {
+#ifdef KLIPPER_PORTABLE
+        paths = klipper::RuntimePaths::portable(QCoreApplication::applicationFilePath().toStdString());
+        if (const auto error = paths.validationError(); !error.empty())
+            throw std::runtime_error(error);
+        paths.verifyLoadedObs();
+#else
+        paths = klipper::RuntimePaths::native();
+#endif
+    } catch (const std::exception &error) {
+        std::cerr << "Klipper runtime error: " << error.what() << '\n';
+        QMessageBox::critical(nullptr, "Klipper runtime error", QString::fromUtf8(error.what()));
+        return 1;
+    }
+
+#if defined(KLIPPER_WAYLAND_CLIENT) && defined(ENABLE_WAYLAND)
+    if (app.platformName().startsWith("wayland"))
+        obs_set_nix_platform(OBS_NIX_PLATFORM_WAYLAND);
+#endif
+
+    klipper::MainWindow window(paths);
     window.show();
 
     return app.exec();

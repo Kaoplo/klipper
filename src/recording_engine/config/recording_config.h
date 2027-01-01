@@ -18,12 +18,6 @@ struct RecordingConfig {
     uint32_t fps_num = 60;
     uint32_t fps_den = 1;
 
-#if defined(_WIN32)
-    std::string graphics_module = "libobs-d3d11";
-#else
-    std::string graphics_module = "libobs-opengl";
-#endif
-
     // AUDIO
     uint32_t sample_rate = 48000;
     bool capture_desktop_audio = true;
@@ -57,15 +51,6 @@ struct RecordingConfig {
     std::string replay_buffer_directory = "./klipper_replays";
     std::string replay_template = "Klip-%CCYY-%MM-%DD %hh-%mm-%ss.mp4";
     int replay_buffer_max_time_sec = 30;
-
-#if defined(_WIN32)
-    std::string plugin_bin_dir = "obs-plugins/64bit";
-    std::string plugin_data_dir = "data/obs-plugins";
-#else
-    // PLUGIN LOCATIONS
-    std::string plugin_bin_dir = "/usr/lib/obs-plugins";
-    std::string plugin_data_dir = "/usr/share/obs/obs-plugins";
-#endif
 };
 
 } // namespace klipper

@@ -25,7 +25,7 @@
 
 namespace klipper {
 
-MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
+MainWindow::MainWindow(const RuntimePaths &paths, QWidget *parent) : QMainWindow(parent) {
     const QScreen *screen = QGuiApplication::primaryScreen();
     const QSize pixelSize = screen->size() * screen->devicePixelRatio();
     defaults_ = defaultsFor(pixelSize);
@@ -35,7 +35,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
 
     setupUi();
 
-    worker_ = new EngineWorker();
+    worker_ = new EngineWorker(paths);
     worker_->moveToThread(&worker_thread_);
     connect(&worker_thread_, &QThread::finished, worker_, &QObject::deleteLater);
 
