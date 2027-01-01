@@ -38,7 +38,7 @@ Implemented the improvement plan from the [codebase analysis](docs/analysis.md).
 
 ### In testing
 
-- [ ] **Video encoding** — Test encoder selection for H.264, HEVC and AV1, including NVIDIA NVENC on supported hardware.
+- [x] **Video encoding** — Test encoder selection for H.264, HEVC and AV1, including NVIDIA NVENC on supported hardware.
 
 ### Planned
 
