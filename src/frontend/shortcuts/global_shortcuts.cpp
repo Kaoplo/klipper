@@ -5,15 +5,12 @@
 #include <QDBusMetaType>
 #include <QDBusPendingCallWatcher>
 #include <QDBusServiceWatcher>
-#include <QCoreApplication>
-#include <QDir>
 #include <QStandardPaths>
-#include <QTemporaryFile>
 #include <QUuid>
 
 namespace klipper {
 namespace {
-const QString launcher = QString(desktopId) + ".desktop";
+const QString launcherName = QString(desktopId) + ".desktop";
 constexpr auto service = "org.freedesktop.portal.Desktop";
 constexpr auto path = "/org/freedesktop/portal/desktop";
 constexpr auto portal = "org.freedesktop.portal.GlobalShortcuts";
@@ -92,11 +89,11 @@ void GlobalShortcuts::start() {
     if (pending())
         return;
     closeSession();
+    launcherAction_ = launcher::appImageAction();
     if (!bus_.isConnected()) {
         fail("No desktop session bus is available.");
         return;
     }
-    needsLauncher_ = false;
     status_ = "Checking desktop support…";
     timeout_.start(30000);
     emit changed();
@@ -110,8 +107,8 @@ void GlobalShortcuts::start() {
          [this](const QDBusMessage &reply) {
              registered_ = reply.type() == QDBusMessage::ReplyMessage;
              if (reply.errorName() == "org.freedesktop.portal.Error.Failed" &&
-                 QStandardPaths::locate(QStandardPaths::ApplicationsLocation, launcher).isEmpty()) {
-                 needsLauncher_ = true;
+                 QStandardPaths::locate(QStandardPaths::ApplicationsLocation, launcherName).isEmpty()) {
+                 launcherAction_ = launcher::Action::Install;
                  fail("The desktop could not identify Klipper.");
                  return;
              }
@@ -120,32 +117,20 @@ void GlobalShortcuts::start() {
 }
 
 void GlobalShortcuts::installLauncher() {
-    if (!needsLauncher_ || pending())
+    if (!needsLauncher() || pending())
         return;
-    const QDir dir(QStandardPaths::writableLocation(QStandardPaths::ApplicationsLocation));
-    QFile source(":/" + launcher);
-    QTemporaryFile file(dir.filePath(".klipper-XXXXXX"));
-    if (!dir.mkpath(".") || !source.open(QIODevice::ReadOnly) || !file.open()) {
-        fail("Could not create the desktop entry in " + dir.path());
-        return;
-    }
-    // Quote the executable for both desktop entry string parsing and Exec parsing.
-    QString executable = QCoreApplication::applicationFilePath();
-    if (executable.contains('\n') || executable.contains('\r')) {
-        fail("The executable path contains a line break.");
+    if (const auto error = launcher::install(launcherAction_); !error.isEmpty()) {
+        launcherAction_ = launcher::appImageAction();
+        status_ = error;
+        emit changed();
         return;
     }
-    executable.replace("\\", "\\\\").replace("\"", "\\\"").replace("$", "\\$").replace("`", "\\`");
-    executable.replace("\\", "\\\\").replace("%", "%%");
-    auto data = source.readAll();
-    data.replace("Exec=klipper-gui", "Exec=\"" + executable.toUtf8() + "\"");
-    // rename() never replaces an existing launcher.
-    if (file.write(data) != data.size() || !file.flush() || !file.rename(dir.filePath(launcher))) {
-        needsLauncher_ = !QFile::exists(dir.filePath(launcher));
-        fail("Could not install the desktop entry. " + file.errorString());
+    // Updating a menu entry does not invalidate a live portal session.
+    if (!session_.isEmpty()) {
+        launcherAction_ = launcher::Action::None;
+        emit changed();
         return;
     }
-    file.setAutoRemove(false);
     start();
 }
 

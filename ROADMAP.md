@@ -73,7 +73,8 @@ See the [AppImage implementation plan](docs/appimage-plan.md) and [Linux packagi
 - [ ] Provide matching source for distributed builds, including the existing CI helpers.
 - [ ] Pin OBS, FFmpeg and x264 sources, submodules, build flags and patches. Build OBS without the Studio frontend.
 - [x] Separate native and portable runtime discovery. Test relocatable OBS paths, bundled helpers and FFmpeg selection.
-- [ ] Embed the icon fallback, handle AppImage launcher paths and verify the OBS graphics backend on Wayland without XWayland.
+- [x] Embed the icon fallback and support installing and updating AppImage launchers. Test moves, replacements and custom entries against a simulated portal.
+- [ ] Verify the OBS graphics backend on Wayland without XWayland.
 - [ ] Stage libobs, its OpenGL backend, the six selected Linux modules, effects, translations, both helpers, the FFmpeg command, Qt plugins and required shared libraries.
 - [ ] Build an AppImage on the oldest supported Linux baseline. Use a stable launcher path and verify desktop integration and global shortcuts after restart.
 - [ ] Keep the Arch regression job. Add GitHub Actions package checks on pull requests, automatic builds on the default branch and manual builds. Cache pinned dependencies and preserve build metadata.

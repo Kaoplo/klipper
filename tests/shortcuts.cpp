@@ -73,6 +73,15 @@ public:
 class ShortcutTest : public QObject {
     Q_OBJECT
 private slots:
+    void init() {
+        qunsetenv("APPIMAGE");
+        qunsetenv("APPDIR");
+    }
+    void cleanup() {
+        auto bus = QDBusConnection::sessionBus();
+        bus.unregisterObject(path, QDBusConnection::UnregisterTree);
+        bus.unregisterService("org.freedesktop.portal.Desktop");
+    }
     void registration() {
         QTemporaryDir data;
         QVERIFY(data.isValid());
@@ -144,6 +153,91 @@ private slots:
         manager.start();
         QTRY_COMPARE(clip->text(), "Meta+F10");
         QVERIFY(!manager.canConfigure());
+    }
+
+    void appImageLauncher() {
+        QTemporaryDir data;
+        QVERIFY(data.isValid());
+        qputenv("XDG_DATA_HOME", data.path().toUtf8());
+        qputenv("XDG_DATA_DIRS", data.path().toUtf8());
+        qputenv("APPDIR", data.filePath(".mount_test").toUtf8());
+        auto bus = QDBusConnection::sessionBus();
+        FakePortal fake;
+        QVERIFY(bus.registerService("org.freedesktop.portal.Desktop"));
+        QVERIFY(bus.registerVirtualObject(path, &fake, QDBusConnection::SubPath));
+        const auto first = data.filePath("Klipper 100%.AppImage");
+        const auto moved = data.filePath("Moved Klipper.AppImage");
+        QFile image(first);
+        QVERIFY(image.open(QIODevice::WriteOnly));
+        image.close();
+        QVERIFY(image.setPermissions(QFile::ReadOwner | QFile::ExeOwner | QFile::WriteOwner));
+        const auto entry = data.filePath("applications/hu.pawz.klipper.desktop");
+        auto contents = [&] {
+            QFile file(entry);
+            return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray{};
+        };
+        using namespace klipper;
+        QVERIFY(!launcher::install(launcher::Action::Install).isEmpty());
+        QVERIFY(!QFile::exists(entry));
+        qputenv("APPIMAGE", first.toUtf8());
+        {
+            GlobalShortcuts manager;
+            manager.start();
+            QTRY_VERIFY(!manager.pending());
+            QVERIFY(manager.needsLauncher());
+            manager.installLauncher();
+            QTRY_COMPARE(manager.binding("toggle-recording"), "Meta+R");
+        }
+        QVERIFY(contents().contains("Exec=\"" + data.path().toUtf8() + "/Klipper 100%%.AppImage\"\n"));
+        QVERIFY(!contents().contains(".mount_test"));
+        QVERIFY(!QImage(":/512.png").isNull());
+        QCOMPARE(QImage(data.filePath("icons/hicolor/512x512/apps/hu.pawz.klipper.png")), QImage(":/512.png"));
+
+        QVERIFY(image.open(QIODevice::WriteOnly));
+        image.write("replacement");
+        image.close();
+        {
+            GlobalShortcuts manager;
+            manager.start();
+            QTRY_COMPARE(manager.binding("toggle-recording"), "Meta+R");
+            QVERIFY(!manager.needsLauncher());
+        }
+        QVERIFY(image.rename(moved));
+        qputenv("APPIMAGE", moved.toUtf8());
+        GlobalShortcuts manager;
+        ShortcutSettings page(&manager);
+        manager.start();
+        QTRY_COMPARE(manager.binding("toggle-recording"), "Meta+R");
+        QVERIFY(manager.updatingLauncher());
+        auto *update = page.findChild<QPushButton *>("installLauncher");
+        QVERIFY(update && !update->isHidden());
+        QCOMPARE(update->text(), "Update Desktop Entry");
+        update->click();
+        QTRY_COMPARE(manager.binding("toggle-recording"), "Meta+R");
+        QVERIFY(!manager.needsLauncher());
+        QVERIFY(contents().contains("Exec=\"" + moved.toUtf8() + "\"\n"));
+
+        QVERIFY(image.rename(first));
+        qputenv("APPIMAGE", first.toUtf8());
+        manager.start();
+        QTRY_VERIFY(!manager.pending());
+        QVERIFY(manager.updatingLauncher());
+        QFile custom(entry);
+        QVERIFY(custom.open(QIODevice::Append));
+        custom.write("# user edit\n");
+        custom.close();
+        const auto edited = contents();
+        manager.installLauncher();
+        QCOMPARE(contents(), edited);
+        QCOMPARE(manager.binding("toggle-recording"), "Meta+R");
+        QVERIFY(!manager.needsLauncher());
+        QVERIFY(custom.open(QIODevice::WriteOnly));
+        custom.write("[Desktop Entry]\nExec=custom\n");
+        custom.close();
+        manager.start();
+        QTRY_VERIFY(!manager.pending());
+        QVERIFY(!manager.needsLauncher());
+        QCOMPARE(contents(), QByteArray("[Desktop Entry]\nExec=custom\n"));
     }
 };
 QTEST_MAIN(ShortcutTest)

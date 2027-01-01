@@ -100,7 +100,7 @@ cd build
 ./klipper-gui
 ```
 
-Running from `build/` also makes the current relative icon path, `../assets/512.png`, resolve correctly. For the release build, use `build-release/` instead. Keep the terminal open to see OBS initialization and error logs.
+Klipper uses the desktop theme icon when available and includes a fallback icon that works from any directory. For the release build, use `build-release/` instead. Keep the terminal open to see OBS initialization and error logs.
 
 1. Approve the screen-sharing portal dialog and select a screen or window when prompted. The start controls wait for an active source with nonzero dimensions. If sharing is denied or remains pending, use **Retry Capture**.
 2. Click **Start Recording** to record to a file, then **Stop Recording** to finish it.
@@ -122,6 +122,8 @@ Klipper requests these shortcuts automatically at launch. Approve the desktop pr
 If registration fails or a binding is missing, the tab shows a warning. Each affected default works only while the main window has focus. Check that your desktop portal backend provides GlobalShortcuts and use **Retry Registration** after resolving an error.
 
 When running directly from a build directory, the portal may be missing the `hu.pawz.klipper` desktop entry. Choose **Install Desktop Entry** in **Settings → Shortcuts** to create a per-user launcher pointing to the current executable and retry registration. The launcher depends on the executable staying in that location.
+
+In an AppImage build, **Install Desktop Entry** points to the image itself. After moving or renaming it, launch the image directly and choose **Settings → Shortcuts → Update Desktop Entry**. Replacing it at the same path requires no update. Klipper leaves custom and edited entries alone.
 
 For a permanent installation, install the launcher, icon and binaries together. For a local install, ensure `~/.local/bin` is on your desktop session’s PATH and run the following after building.
 
