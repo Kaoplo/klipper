@@ -8,10 +8,14 @@ import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
+import time
+from urllib.parse import quote
 
 ROOT = Path(__file__).resolve().parents[2]
-ARCH = "https://gitlab.archlinux.org/archlinux/packaging/packages"
+ARCH = "https://gitlab.archlinux.org"
+PACKAGES = "archlinux/packaging/packages"
 OBS = "https://github.com/obsproject/obs-studio"
 NV = "https://github.com/FFmpeg/nv-codec-headers.git"
 
@@ -39,17 +43,63 @@ def verify(data, expected, algorithm="sha256"):
     check(hashlib.new(algorithm, data).hexdigest() == expected, f"{algorithm} mismatch for {expected}")
 
 
-def clone(url, tag, dest, log):
+def clone(url, tag, dest, log, timeout=None):
     subprocess.run(["git", "-c", "advice.detachedHead=false", "clone", "--quiet",
-                    "--depth=1", "--branch", tag, url, dest], check=True)
+                    "--depth=1", "--branch", tag, url, dest], check=True, timeout=timeout)
     commit = output("git", "-C", dest, "rev-parse", "HEAD")
     log.append(f"{url} {tag} {commit}")
+
+
+def recipe_archive(name, version, path, log):
+    # GitLab's archive API can still serve the tag when Git transport returns 5xx.
+    project = quote(f"{PACKAGES}/{name}", safe="")
+    url = f"{ARCH}/api/v4/projects/{project}/repository/archive.tar.gz?sha={quote(version, safe='')}"
+    print(f"Trying the Arch GitLab source archive for {name} {version}", file=sys.stderr)
+    with tempfile.TemporaryDirectory(dir=path.parent) as temp:
+        archive = Path(temp) / "recipe.tar.gz"
+        subprocess.run(["curl", "-fsSL", "--proto", "=https", "--retry", "3",
+                        "--connect-timeout", "10", "--max-time", "30",
+                        "--output", archive, url], check=True)
+        with tarfile.open(archive, "r:gz") as tar:
+            commit = tar.pax_headers.get("comment", "")
+            check(re.fullmatch(r"[a-f0-9]{40}", commit), f"Missing Git commit for {name}")
+            prefix = f"{name}-{version}-{commit}"
+            checkout = Path(temp) / "checkout"
+            checkout.mkdir()
+            for member in tar:
+                base, _, relative = member.name.partition("/")
+                check(base == prefix and ".." not in Path(relative).parts and
+                      (member.isfile() or member.isdir() or member.issym()),
+                      f"Unexpected Arch recipe entry: {member.name}")
+                if relative:
+                    # Preserve in-tree license symlinks while rejecting links outside the recipe.
+                    tar.extract(member.replace(name=relative), checkout, filter="data")
+        checkout.rename(path)
+    log.append(f"{url} {version} {commit}")
 
 
 def recipe(name, version, root, log):
     # Read the recipe as data. Never source a downloaded PKGBUILD in the CI shell.
     path = root / "arch" / name
-    clone(f"{ARCH}/{name}.git", version, path, log)
+    path.parent.mkdir(exist_ok=True)
+    url = f"{ARCH}/{PACKAGES}/{name}.git"
+    for delay in (0, 2, 5):
+        if delay:
+            print(f"Retrying {name} {version} in {delay}s", file=sys.stderr)
+            time.sleep(delay)
+        # Each attempt gets a clean destination even after an interrupted clone.
+        with tempfile.TemporaryDirectory(dir=path.parent) as temp:
+            checkout = Path(temp) / "checkout"
+            try:
+                clone(url, version, checkout, log, timeout=30)
+            except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
+                print(f"Arch recipe fetch failed: {error}", file=sys.stderr)
+                continue
+            checkout.rename(path)
+            break
+    else:
+        recipe_archive(name, version, path, log)
+
     info = (path / ".SRCINFO").read_text()
     check(one(info, "pkgbase") == name and
           f"{one(info, 'pkgver')}-{one(info, 'pkgrel')}" == version, f"Wrong recipe for {name}")
