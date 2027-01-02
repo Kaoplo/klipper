@@ -39,7 +39,7 @@ void ModuleLoader::load(const std::string &bin_dir, const std::string &data_root
 }
 
 void ModuleLoader::printRegisteredTypes() {
-   const char *id = nullptr;
+    const char *id = nullptr;
 
     printf(" --- registered input source types --- \n");
     for (size_t i = 0; obs_enum_input_types(i, &id); i++) {
@@ -52,4 +52,4 @@ void ModuleLoader::printRegisteredTypes() {
     }
     printf("-------------------\n");
 }
-}
+} // namespace klipper

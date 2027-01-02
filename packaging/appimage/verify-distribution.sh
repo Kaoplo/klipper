@@ -28,7 +28,7 @@ grep -Fxq "$sha  runtime-x86_64" "$runtime/SHA256SUMS"
 for name in recipe.sha256 alpine-packages.txt link.map; do
     (cd "$runtime" && grep -Fxq "$(sha256sum "$name")" SHA256SUMS)
 done
-while read -r name url digest license; do
+while read -r name _ digest _; do
     echo "$digest  $runtime/$name" | sha256sum --check --quiet
 done < "$prefix/klipper/packaging/appimage/runtime/runtime.tsv"
 "$image" --appimage-extract >/dev/null

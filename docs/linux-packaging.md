@@ -23,9 +23,9 @@ Flatpak is a good fit for the current recorder, especially for users who prefer 
 
 ## What ships today
 
-The [Arch CI workflow](../.github/workflows/build.yml) builds against rolling system packages, runs CTest and uploads a development tarball. The [CMake install rules](../CMakeLists.txt) already put `klipper-gui`, `obs-ffmpeg-mux` and `obs-nvenc-test` together in `bin/` and install a desktop entry and icon. The archive adds artwork, a README and a build package inventory. It still needs compatible host libraries, OBS modules and data.
+The [Arch CI workflow](../.github/workflows/build.yml) builds against rolling system packages and uploads a development tarball. The [CMake install rules](../CMakeLists.txt) already put `klipper-gui`, `obs-ffmpeg-mux` and `obs-nvenc-test` together in `bin/` and install a desktop entry and icon. The archive adds artwork, a README and a build package inventory. It still needs compatible host libraries, OBS modules and data.
 
-Keep this job for fast native development checks. Build each portable package in its own target environment. A list of installed Arch packages is useful for debugging, but includes build tools and says little about modules loaded at runtime.
+The [AppImage workflow](../.github/workflows/appimage.yml) builds in Docker and uploads a self-contained recording engine together with its [source bundle and inventory](redistribution.md). The [Tests workflow](../.github/workflows/tests.yml) runs the existing regression suite independently of both builds.
 
 ## Shared runtime
 
@@ -117,20 +117,7 @@ Use the ScreenCast portal for the selected PipeWire stream. Test folder grants f
 
 Export the desktop entry, icons and AppStream metadata under the [same application ID](https://docs.flatpak.org/en/latest/conventions.html). Offer a [single-file bundle](https://docs.flatpak.org/en/latest/single-file-bundles.html) for GitHub downloads with a runtime repository configured. Test installation with `flatpak install --user ./Klipper-x86_64.flatpak`. Submit to Flathub for repository updates once the package and feature limitations are documented.
 
-## GitHub Actions and releases
-
-Keep packaging recipes usable locally. A proposed layout is `packaging/common/` for dependency pins and license collection, `packaging/appimage/` for AppRun and staging, and `packaging/flatpak/` for the manifest and dependency modules. Add each packaging workflow when its format is ready.
-
-| Trigger | Work |
-| --- | --- |
-| Pull request | Retain the native build and CTest. Validate affected recipes and run package checks with read-only permissions. |
-| Push to the default branch | Build enabled packages, run smoke tests and upload development artifacts with notices and corresponding source. |
-| Manual dispatch | Rebuild a selected format for compatibility testing. |
-| Version tag such as `v0.3.0` | Verify tag and project version, build and test each enabled format, then upload the tested artifacts. Enable [GitHub Release](https://cli.github.com/manual/gh_release_create) publication after desktop validation. |
-
-Use separate build environments for the AppImage baseline and Flatpak SDK. Cache dependency builds by architecture, environment, source revisions, patches and options. Preserve the commit and CI run/attempt in the [build metadata](../cmake/GenerateBuildInfo.cmake). Provide verified checkout metadata explicitly when the sandbox receives a source archive without `.git`.
-
-The proposed `appimage.yml` job runs the staging script and uploads the finished image. For `package-flatpak.yml`, the [Flatpak builder action](https://github.com/flatpak/flatpak-github-actions) can build, test and upload the bundle. This example step assumes a checkout and a runner configured with the matching SDK.
+For a future Flatpak workflow, the [Flatpak builder action](https://github.com/flatpak/flatpak-github-actions) can build, test and upload the bundle. This example step assumes a checkout and a runner configured with the matching SDK.
 
 ```yaml
 - name: Build Klipper Flatpak
@@ -142,9 +129,17 @@ The proposed `appimage.yml` job runs the staging script and uploads the finished
     run-tests: true
 ```
 
-Grant `contents: write` only to the release job. Include Klipper's [license](../LICENSE) in each package. Publish versioned binaries, SHA-256 checksums, third-party notices, a dependency inventory such as SPDX and the corresponding source archive. Keep matching source accessible for distributed development builds too.
+## GitHub Actions and releases
+
+See [workflow triggers and responsibilities](appimage-plan.md#milestone-7--github-actions). The native archive and the AppImage bundle are independent downloads. Use the [distribution recipe](redistribution.md) for a local rebuild. The AppImage job uploads all five files from one verified build in a single artifact. Download and retain that set before the seven-day expiry if it is a candidate for publication.
+
+GitHub Releases remain manual. Verify the tag, application version and checkout revision, review component licenses and the checks below, and publish the matching image, source archive, inventory and checksums together. Keep the sources available for as long as the downloads are offered. The native Arch package inventory identifies the helper versions. Collect their actual corresponding sources and packaging changes before treating that archive as release-ready.
 
 ### Release checks
+
+**Recorded local results for 0.2.2** — CachyOS x86-64 passed mounted startup and temporary extraction. An isolated Xvfb session exercised simultaneous recording and replay with audio disabled. The Ubuntu 24.04 builder passed relocation, linkage, offscreen Qt startup, H.264/AAC muxing, video-only remuxing and distribution verification. Two Alpine runtime builds produced identical binaries. These results cover a limited set of environments.
+
+**Deferred manual checklist** — Record distribution and version, desktop, session type, GPU and driver, Klipper build information and outcome for each run. Prioritize clean Arch or CachyOS KDE Wayland, Ubuntu 24.04, Fedora GNOME Wayland and KDE X11. Follow with Cinnamon and Hyprland.
 
 | Environment | Acceptance criteria |
 | --- | --- |

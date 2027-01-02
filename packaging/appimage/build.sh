@@ -35,17 +35,23 @@ temp=$(mktemp -d "$repo/build/appimage/stage.XXXXXXXX")
 trap 'rm -rf -- "$temp"' EXIT
 collect=(python3 "$common/redistribution.py")
 distribution=false
+build_application() {
+    "$common/build-klipper.sh"
+    "$common/verify-private.sh"
+}
+
 case "${1:-}" in
     --distribution)
         distribution=true
         "${collect[@]}" snapshot "$temp/source/klipper"
-        "$common/build-private.sh"
+        if [[ ${KLIPPER_PRIVATE_CACHE_HIT:-false} == true ]]; then
+            build_application
+        else
+            "$common/build-private.sh"
+        fi
         ;;
     '') "$common/build-private.sh" ;;
-    --reuse-private)
-        "$common/build-klipper.sh"
-        "$common/verify-private.sh"
-        ;;
+    --reuse-private) build_application ;;
     *) echo "Usage: $0 [--reuse-private | --distribution]" >&2; exit 2 ;;
 esac
 

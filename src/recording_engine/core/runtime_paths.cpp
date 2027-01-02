@@ -31,8 +31,8 @@ RuntimePaths RuntimePaths::native(const fs::path &prefix) {
 #if defined(_WIN32)
     return {"obs-plugins/64bit", "data/obs-plugins", "libobs-d3d11", "ffmpeg", {}};
 #else
-    const auto layout = fs::exists(prefix / "lib/obs-modules/core/obs-ffmpeg.so")
-                            ? "obs-modules/core" : "obs-plugins";
+    const auto layout =
+        fs::exists(prefix / "lib/obs-modules/core/obs-ffmpeg.so") ? "obs-modules/core" : "obs-plugins";
     const std::unique_ptr<char, decltype(&g_free)> program(g_find_program_in_path("ffmpeg"), &g_free);
     const auto command = program ? fs::absolute(program.get()).string() : "";
     return {prefix / "lib" / layout, prefix / "share/obs" / layout, "libobs-opengl", command, {}};

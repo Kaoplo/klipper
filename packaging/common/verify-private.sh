@@ -14,7 +14,7 @@ done
 modules=(linux-capture linux-pipewire linux-pulseaudio obs-ffmpeg obs-nvenc obs-x264)
 plugins="$prefix/lib/obs-modules/core"
 installed=("$plugins"/*.so)
-[[ ${#installed[@]} == ${#modules[@]} ]] || die "Unexpected module count in $plugins"
+(( ${#installed[@]} == ${#modules[@]} )) || die "Unexpected module count in $plugins"
 binaries=("$work/klipper-build/klipper-gui" "$prefix"/bin/{ffmpeg,ffprobe,obs-ffmpeg-mux,obs-nvenc-test})
 for binary in "${binaries[@]}"; do
     [[ -x $binary ]] || die "Missing program: $binary"

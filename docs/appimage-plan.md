@@ -6,7 +6,7 @@ The first deliverable is a GitHub Actions artifact. Public release publication, 
 
 ## Milestones
 
-Milestones 1–6 are implemented. The AppImage has been tested on CachyOS x86-64. Milestones 7–8 remain planned. Recording on a clean machine and real desktop integration with a mounted AppImage still need verification.
+Milestones 1–7 and the documentation for milestone 8 are implemented. The [manual compatibility matrix](linux-packaging.md#release-checks) remains open. The local checks cover CachyOS x86-64 and the Docker build. Confirm hosted workflow runs and downloaded artifacts before using them for a release.
 
 | Step | Deliverable | Acceptance check |
 | --- | --- | --- |
@@ -133,12 +133,17 @@ Use [distribution mode](redistribution.md) for a candidate release. The [collect
 
 ## Milestone 7 — GitHub Actions
 
-Add `.github/workflows/appimage.yml` alongside the existing workflow. Run on pull requests, pushes to `main` and the development branch `kaoplo/distribution`, version tags and manual dispatch. Keep permissions read-only. Cache the private dependency prefix by architecture, environment, source pins, build scripts, patches and options. Always rebuild Klipper from the checked-out revision with the CI build number and commit metadata.
+Four independent workflows run on every branch push, pull requests, `v*` tags and manual dispatch. Superseded runs of the same workflow and ref are cancelled. All have read-only repository access. Releases are manual.
 
-Upload the AppImage, `Klipper-<version>-corresponding-source.tar.xz`, `Klipper-<version>-dependencies.txt` and `SHA256SUMS` together. Defer public release automation until the [release checks](linux-packaging.md#release-checks) pass.
+- [Build](../.github/workflows/build.yml) compiles and packages the native Arch Linux build with testing disabled.
+- [AppImage](../.github/workflows/appimage.yml) builds the Alpine and Ubuntu stages, verifies the distribution and uploads the complete versioned set for seven days.
+- [Tests](../.github/workflows/tests.yml) builds and runs the existing CTest suite, including private D-Bus shortcut tests.
+- [Lint](../.github/workflows/lint.yml) checks C++ formatting, runs clang-tidy and checks packaging scripts with ShellCheck.
+
+The AppImage cache key includes runner architecture, Ubuntu package versions and the packaging recipes, options and pins. Only exact hits reuse private libraries, matching sources and configuration. Klipper always recompiles from the checkout with the workflow run number, attempt and Git metadata. The distribution verifier runs on both paths.
 
 ## Milestone 8 — Distribution documentation
 
-Document the local build command, installation, launcher repair and removal, host services, FUSE troubleshooting and known limitations. Record tested versions and outcomes in the packaging guide and update the roadmap only for verified checks.
+See [AppImage installation, updates and removal](linux-guide.md#installing-an-appimage), [local builds](#milestone-5--appimage), [distribution builds](redistribution.md) and [verification results](linux-packaging.md#release-checks).
 
-Prioritize clean Arch or CachyOS KDE Wayland, Ubuntu 24.04 and Fedora GNOME Wayland, and KDE X11. Extend coverage to Cinnamon and Hyprland. On real hardware, verify NVENC, VA-API and x264, screen restoration and denial, shortcuts during gameplay, audio tracks, video-only output, concurrent recording and repeated replay saves. Verify settings and clips survive package moves and upgrades.
+Deferred work includes real desktop and hardware checks, plus corresponding sources for the OBS helpers shipped by the native workflow. Keep those items open on the [roadmap](../ROADMAP.md#packaging).

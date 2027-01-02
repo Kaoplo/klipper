@@ -166,7 +166,7 @@ static void showLicenseText(QWidget *parent, bool notices) {
     auto loadText = [files, text] {
         QFile file(files->currentData().toString());
         text->setPlainText(file.open(QIODevice::ReadOnly) ? QString::fromUtf8(file.readAll())
-                                                        : file.errorString());
+                                                          : file.errorString());
     };
     QObject::connect(files, &QComboBox::currentIndexChanged, text, loadText);
     loadText();
@@ -184,7 +184,8 @@ void MainWindow::showAbout() {
 
     auto *credits = new QLabel(QStringLiteral("Copyright © 2026–2027 Kaoplo\n"
                                               "Licensed under the GNU GPL v3 or later.\n\n"
-                                              "Powered by libobs and the OBS Project."), &dialog);
+                                              "Powered by libobs and the OBS Project."),
+                               &dialog);
     credits->setTextInteractionFlags(Qt::TextSelectableByMouse);
     layout->addWidget(credits);
 
@@ -210,9 +211,8 @@ void MainWindow::setupShortcuts() {
         auto *local = new QShortcut(QKeySequence(action.keys), this);
         local->setAutoRepeat(false);
         connect(local, &QShortcut::activated, buttons.value(action.id), &QPushButton::click);
-        connect(shortcuts_, &GlobalShortcuts::changed, this, [this, local, action] {
-            local->setEnabled(shortcuts_->binding(action.id).isEmpty());
-        });
+        connect(shortcuts_, &GlobalShortcuts::changed, this,
+                [this, local, action] { local->setEnabled(shortcuts_->binding(action.id).isEmpty()); });
     }
     connect(shortcuts_, &GlobalShortcuts::activated, this, [buttons](const QString &id) {
         if (QApplication::activeModalWidget())

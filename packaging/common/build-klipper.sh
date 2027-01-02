@@ -16,5 +16,6 @@ cmake -S "$repo" -B "$work/klipper-build" -G Ninja \
     -DOBS_INCLUDE_DIR="$prefix/include" -DOBS_LIB="$prefix/lib/libobs.so" \
     -DOBS_FFMPEG_MUX_EXECUTABLE="$prefix/bin/obs-ffmpeg-mux" \
     -DOBS_NVENC_TEST="$prefix/bin/obs-nvenc-test" \
+    -DKLIPPER_REQUIRE_GIT_METADATA="${KLIPPER_REQUIRE_GIT_METADATA:-OFF}" \
     -DKLIPPER_BUILD_NUMBER="${KLIPPER_BUILD_NUMBER:-local}"
 cmake --build "$work/klipper-build" --parallel "$jobs"

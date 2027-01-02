@@ -5,9 +5,10 @@ name: Build
 
 on:
   push:
-#    branches: [main]
+    branches: ['**']
+    tags: ['v*']
   pull_request:
-#    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -43,15 +44,12 @@ jobs:
           # container shell. Trust only this workspace for build-time Git calls.
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_INSTALL_BINDIR=bin \
+            -DBUILD_TESTING=OFF -DCMAKE_INSTALL_BINDIR=bin \
             -DKLIPPER_REQUIRE_GIT_METADATA=ON \
             -DKLIPPER_BUILD_NUMBER="${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
 
       - name: Compile
         run: cmake --build build --parallel 2
-
-      - name: Run regression tests
-        run: ctest --test-dir build --output-on-failure
 
       - name: Package application
         run: |
@@ -62,7 +60,7 @@ jobs:
               exit 1
             fi
           done
-          cp -r assets README.md LICENSE LICENSES THIRD_PARTY_NOTICES.md build/artifact/klipper-linux-x86_64/
+          cp -R assets README.md LICENSE LICENSES THIRD_PARTY_NOTICES.md build/artifact/klipper-linux-x86_64/
           pacman -Q > build/artifact/klipper-linux-x86_64/build-packages.txt
           tar -czf build/klipper-linux-x86_64.tar.gz -C build/artifact klipper-linux-x86_64
 

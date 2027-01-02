@@ -69,9 +69,10 @@ private slots:
 
         // A missing file must never select a legacy module or a program on PATH.
         write(prefix / "lib/obs-plugins/obs-ffmpeg.so");
-        for (const auto *relative : {"lib/obs-modules/core/obs-ffmpeg.so", "bin/ffmpeg",
-                                     "bin/obs-ffmpeg-mux", "bin/obs-nvenc-test", "lib/libobs-opengl.so",
-                                     "share/obs/libobs/default.effect", "share/obs/obs-modules/core/obs-x264/locale/en-US.ini"}) {
+        for (const auto *relative :
+             {"lib/obs-modules/core/obs-ffmpeg.so", "bin/ffmpeg", "bin/obs-ffmpeg-mux", "bin/obs-nvenc-test",
+              "lib/libobs-opengl.so", "share/obs/libobs/default.effect",
+              "share/obs/obs-modules/core/obs-x264/locale/en-US.ini"}) {
             const auto file = prefix / relative;
             fs::rename(file, root / "removed");
             QVERIFY(paths.validationError().find(relative) != std::string::npos);

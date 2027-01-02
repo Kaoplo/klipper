@@ -1,0 +1,75 @@
+# SPDX-FileCopyrightText: 2026-2027 Kaoplo
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+name: AppImage
+
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  appimage:
+    name: Linux AppImage (x86_64)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Build and fingerprint the Ubuntu environment
+        id: builder
+        run: |
+          set -o pipefail
+          image=$(docker build --quiet packaging/appimage)
+          packages=$(docker run --rm "$image" dpkg-query -W | sha256sum | cut -d' ' -f1)
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+          echo "packages=$packages" >> "$GITHUB_OUTPUT"
+
+      # Keep matching sources, notices and configure options alongside the binaries.
+      # Never restore the application, generated build metadata or a previous release.
+      - name: Cache pinned private dependencies
+        id: private
+        uses: actions/cache@v6
+        with:
+          path: |
+            build/ubuntu/private/downloads
+            build/ubuntu/private/src
+            build/ubuntu/private/prefix
+            build/ubuntu/private/nasm-version.txt
+            build/ubuntu/private/obs-build/CMakeCache.txt
+          key: private-v1-${{ runner.arch }}-${{ steps.builder.outputs.packages }}-${{ hashFiles('packaging/common/**', 'packaging/appimage/**') }}
+
+      - name: Build and verify distribution
+        env:
+          IMAGE: ${{ steps.builder.outputs.image }}
+          KLIPPER_PRIVATE_CACHE_HIT: ${{ steps.private.outputs.cache-hit }}
+          KLIPPER_BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
+        run: |
+          mkdir -p build/ubuntu
+          docker run --rm --user "$(id -u):$(id -g)" --tmpfs /tmp:exec \
+            -v "$PWD:/work:ro" -v "$PWD/build/ubuntu:/work/build" \
+            -e KLIPPER_PRIVATE_CACHE_HIT -e KLIPPER_BUILD_NUMBER -e KLIPPER_REQUIRE_GIT_METADATA=ON \
+            "$IMAGE" packaging/appimage/build.sh --distribution
+          cd build/ubuntu/appimage/dist/distribution
+          sha256sum --check SHA256SUMS
+
+      - name: Upload AppImage and corresponding source together
+        uses: actions/upload-artifact@v7
+        with:
+          name: klipper-appimage-x86_64-${{ github.run_number }}.${{ github.run_attempt }}
+          path: build/ubuntu/appimage/dist/distribution/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7

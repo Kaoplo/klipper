@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 set -euo pipefail
 
-while read -r name url sha license; do
+while read -r name _ sha _; do
     echo "$sha  /out/sources/$name" | sha256sum -c -
     dir=${name%%[-.]*}
     mkdir "$dir"

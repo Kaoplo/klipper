@@ -33,7 +33,8 @@ QString target() {
 
 #ifdef KLIPPER_PORTABLE
 QByteArray marker(const QByteArray &body) {
-    return "X-Klipper-AppImage-SHA256=" + QCryptographicHash::hash(body, QCryptographicHash::Sha256).toHex() + '\n';
+    return "X-Klipper-AppImage-SHA256=" + QCryptographicHash::hash(body, QCryptographicHash::Sha256).toHex() +
+           '\n';
 }
 #endif
 
@@ -74,8 +75,8 @@ Action appImageAction() {
     if (info.isSymLink())
         return Action::None;
     if (!info.exists())
-        return QStandardPaths::locate(QStandardPaths::ApplicationsLocation, name).isEmpty()
-                   ? Action::Install : Action::None;
+        return QStandardPaths::locate(QStandardPaths::ApplicationsLocation, name).isEmpty() ? Action::Install
+                                                                                            : Action::None;
     if (!info.isFile() || info.size() > 65536 || !entry.open(QIODevice::ReadOnly))
         return Action::None;
     const auto current = entry.readAll();
