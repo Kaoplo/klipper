@@ -78,7 +78,8 @@ See the [AppImage implementation plan](docs/appimage-plan.md) and [Linux packagi
 - [x] Embed the icon fallback and support installing and updating AppImage launchers. Test moves, replacements and custom entries against a simulated portal.
 - [ ] Verify the OBS graphics backend on Wayland without XWayland.
 - [x] Stage libobs, its OpenGL backend, the six selected Linux modules, effects, translations, both helpers, the FFmpeg command, Qt plugins and required shared libraries.
-- [ ] Build an AppImage on the oldest supported Linux baseline. Use a stable launcher path and verify desktop integration and global shortcuts after restart.
+- [x] Generate a versioned Type 2 AppImage and SHA-256 checksum. Test mounted startup, extraction, recording and replay.
+- [ ] Verify compatibility on the oldest supported Linux desktop. Use a stable launcher path and verify desktop integration and global shortcuts after restart.
 - [ ] Keep the Arch regression job. Add GitHub Actions package checks on pull requests, automatic builds on the default branch and manual builds. Cache pinned dependencies and preserve build metadata.
 - [ ] Test on clean systems without OBS. Cover KDE and GNOME Wayland, X11, software and hardware encoding, simultaneous recording and replay, multitrack audio, video-only output and custom folders.
 - [ ] Publish tested packages, checksums, dependency inventories, notices and corresponding source to GitHub Releases on version tags.

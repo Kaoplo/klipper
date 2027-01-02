@@ -4,7 +4,15 @@
 set -eu
 root=$(dirname "$(readlink -f "$0")")
 export PATH="$root/usr/bin:$PATH"
-export LD_LIBRARY_PATH="$root/usr/lib"
+# Prefer a complete host VA-API pair so libva can find its matching GPU driver.
+LD_LIBRARY_PATH="$root/usr/lib:$root/usr/lib/va-fallback"
+for lib in /usr/lib/x86_64-linux-gnu /usr/lib64 /usr/lib; do
+    if [ -r "$lib/libva.so.2" ] && [ -r "$lib/libva-drm.so.2" ]; then
+        LD_LIBRARY_PATH="$root/usr/lib"
+        break
+    fi
+done
+export LD_LIBRARY_PATH
 export QT_PLUGIN_PATH="$root/usr/plugins"
 export QT_QPA_PLATFORM_PLUGIN_PATH="$QT_PLUGIN_PATH/platforms"
 exec "$root/usr/bin/klipper-gui" "$@"

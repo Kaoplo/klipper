@@ -50,3 +50,4 @@ if ! mv -T "$temp/AppDir" "$target"; then
     exit 1
 fi
 echo "Ready: $target/AppRun"
+"$here/package.sh"

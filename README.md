@@ -27,7 +27,7 @@ The current development build targets Arch Linux and CachyOS on x86-64. It requi
 
 ## Building
 
-For build instructions, setup, and troubleshooting, see the [Linux guide](docs/linux-guide.md).
+For setup and troubleshooting, see the [Linux guide](docs/linux-guide.md). You can also [build an experimental x86-64 AppImage](docs/appimage-plan.md#milestone-5--appimage) with OBS, Qt and FFmpeg included.
 
 ## Providing feedback
 
