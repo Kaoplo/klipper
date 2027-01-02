@@ -139,7 +139,7 @@ See [.clang-format](../.clang-format), [.clang-tidy](../.clang-tidy) and the [te
 
 ## Version and build information
 
-The application version comes from `project(... VERSION ...)` in `CMakeLists.txt`. Update that value intentionally for a release and tag the corresponding commit, for example `v0.3.0`.
+[CMakeLists.txt](../CMakeLists.txt) combines the numeric project version with `KLIPPER_PRERELEASE`. For example, `0.3.0` and `alpha.1` give `0.3.0-alpha.1` in a local build, CI and a rebuild from source. Use `alpha.N`, `beta.N` or `rc.N` with a positive number. Set the suffix to an empty string for a stable release. Reconfigure and inspect `build/dev/klipper-version.txt` before [tagging](distribution.md#draft-releases).
 
 The window title and startup logs show the version, build number, and abbreviated commit hash. Open **About** for the full commit hash and working-tree state, or use **Copy build information** when reporting an issue.
 

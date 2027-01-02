@@ -40,7 +40,7 @@ fi
 cp -a --reflink=auto "$appdir" "$temp/AppDir"
 # Use the version compiled into this AppDir even if the checkout has changed.
 info=$(QT_QPA_PLATFORM=offscreen timeout 15 "$temp/AppDir/AppRun" --check-runtime)
-[[ $info =~ ^klipper\ ([0-9]+\.[0-9]+\.[0-9]+)\  ]] || { echo "Missing Klipper version" >&2; exit 1; }
+[[ $info =~ ^klipper\ ([0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)\.[1-9][0-9]*)?)\  ]] || { echo "Missing Klipper version" >&2; exit 1; }
 version=${BASH_REMATCH[1]}
 name="Klipper-$version-x86_64.AppImage"
 cd "$temp"

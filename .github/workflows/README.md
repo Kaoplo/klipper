@@ -1,6 +1,6 @@
 # GitHub Actions
 
-All three workflows run on branch pushes, `v*` tags, pull requests and manual dispatch. They report separate results. Publishing a release is manual.
+Branch pushes, pull requests and manual dispatch run these workflows independently. On a `v*` tag push, Build calls Tests and Lint as reusable workflows for the same commit. Only the draft job gets repository write access. It waits for both builds and both checks, then prepares a [draft release](../../docs/distribution.md#draft-releases) for manual publication.
 
 | Workflow | Responsibility |
 | --- | --- |

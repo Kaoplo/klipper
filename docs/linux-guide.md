@@ -4,11 +4,11 @@ The [AppImage](#installing-an-appimage) includes OBS, Qt and FFmpeg. For the Arc
 
 ## Installing an AppImage
 
-Download the `klipper-appimage-x86_64-<run>.<attempt>` artifact from a successful [Build workflow](../.github/workflows/build.yml) run. Extract the ZIP into its own directory. The source download is optional for installation. Run the following in that directory, substituting the version on your download.
+From a GitHub Release, download the AppImage and its matching `.sha256` file into the same directory. For a development build, download the `klipper-appimage-x86_64-<run>.<attempt>` artifact from a successful [Build workflow](../.github/workflows/build.yml) run. Extract the ZIP into its own directory. The source download is optional for installation. Run the following in that directory, substituting the version on your download.
 
 ```bash
-sha256sum --check Klipper-0.3.0-x86_64.AppImage.sha256
-install -Dm755 Klipper-0.3.0-x86_64.AppImage "$HOME/Applications/Klipper.AppImage"
+sha256sum --check Klipper-0.3.0-alpha.1-x86_64.AppImage.sha256
+install -Dm755 Klipper-0.3.0-alpha.1-x86_64.AppImage "$HOME/Applications/Klipper.AppImage"
 "$HOME/Applications/Klipper.AppImage"
 ```
 
@@ -26,15 +26,15 @@ Follow the [AppImage build instructions](appimage.md#local-test-images) to creat
 
 ```bash
 cd build/appimage/dist
-sha256sum --check Klipper-0.3.0-x86_64.AppImage.sha256
-chmod +x Klipper-0.3.0-x86_64.AppImage
-./Klipper-0.3.0-x86_64.AppImage
+sha256sum --check Klipper-0.3.0-alpha.1-x86_64.AppImage.sha256
+chmod +x Klipper-0.3.0-alpha.1-x86_64.AppImage
+./Klipper-0.3.0-alpha.1-x86_64.AppImage
 ```
 
 For temporary extraction without FUSE, run this from the same directory.
 
 ```bash
-./Klipper-0.3.0-x86_64.AppImage --appimage-extract-and-run
+./Klipper-0.3.0-alpha.1-x86_64.AppImage --appimage-extract-and-run
 ```
 
 For startup diagnostics, add `--check-runtime` to validate bundled files or `--check-obs` to initialize OBS and check capture sources, encoders and outputs. Both commands exit before recording. See [global shortcuts](#global-shortcuts) for launcher installation and relocation.

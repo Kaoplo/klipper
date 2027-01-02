@@ -13,7 +13,7 @@ Open **Actions → Build** in the repository and select a successful run for the
 
 Choose both downloads from the same job, run and attempt. Native filenames repeat across builds. Save each run in a separate folder. **About → Copy build information** identifies the version, commit and build number.
 
-Build, [Tests](../.github/workflows/tests.yml) and [Lint](../.github/workflows/lint.yml) run independently on every branch push, pull requests, `v*` tags and manual dispatch. Superseded runs of the same workflow and ref are cancelled. Check all three results before publishing. See the [workflow notes](../.github/workflows/README.md) for cache behavior.
+Build, [Tests](../.github/workflows/tests.yml) and [Lint](../.github/workflows/lint.yml) run independently on branch pushes, pull requests and manual dispatch. For `v*` tag pushes, Build calls Tests and Lint on the tagged commit and waits for them before preparing a draft. See the [workflow notes](../.github/workflows/README.md) for cache behavior.
 
 ## AppImage
 
@@ -44,12 +44,24 @@ The [native collector](../packaging/native/collect.py) compares both helpers wit
 sha256sum klipper-linux-x86_64/bin/obs-ffmpeg-mux klipper-linux-x86_64/bin/obs-nvenc-test
 ```
 
-## Manual releases
+## Draft releases
 
-1. Match the version in [CMakeLists.txt](../CMakeLists.txt), the tag and the tested commit. A tag triggers CI only. GitHub Releases are manual.
-2. Check the [release matrix](#release-checks) and [license review](redistribution.md#license-review). Record the environments tested, limitations and known issues.
-3. Save each binary and its matching sources before the CI artifacts expire. Verify the downloads above and test the exact files intended for release.
-4. Attach the application, source archive, notices, inventory and checksums for each published build. Keep the source available with its binary. Document installation and any host dependencies in the release notes.
+1. Set the [version and prerelease suffix](development.md#version-and-build-information) and update the [release notes template](../packaging/release-notes.md) in the PR. Review the testing status, known issues and installation steps. The workflow substitutes the version and appends GitHub’s generated change summary.
+2. Merge the reviewed PR after CI passes. Confirm the exact commit you want to release. For example, if the tip of `main` is the intended commit, run
+
+   ```bash
+   git switch main
+   git pull --ff-only origin main
+   git log -1 --oneline
+   git tag -a v0.3.0-alpha.1 -m "Klipper 0.3.0 Alpha 1"
+   git push origin v0.3.0-alpha.1
+   ```
+
+3. Open **Actions → Build** for the tag. A version mismatch, failed check or missing package blocks the draft. The [release script](../packaging/prepare-release.sh) checks the downloaded packages and sources, renames the archives and creates a new `SHA256SUMS`. Prerelease tags such as `v0.3.0-alpha.1` produce a draft marked as a prerelease. A stable tag such as `v0.3.0` produces a regular draft. Manual workflow dispatch creates no draft.
+4. Open **Releases** and edit the draft. Download its seven attached files into an empty directory and run `sha256sum --check SHA256SUMS`. Confirm that the AppImage, its checksum and inventory, the Arch package and both corresponding-source archives belong together. GitHub’s automatic repository archives omit the dependency sources.
+5. Review the [release checks](#release-checks) and [license review](redistribution.md#license-review). Test the exact downloads, confirm the prerelease flag and disclose outstanding tests. Publish manually when ready. Keep the matching sources available alongside the applications.
+
+If a build fails before draft creation, rerun the failed jobs. If an upload leaves a partial draft, review it and remove the incomplete draft before retrying. The workflow never replaces an existing release. For changes to published code, increment the version and push a new tag.
 
 ## Release checks
 

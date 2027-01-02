@@ -4,6 +4,17 @@
 cmake_minimum_required(VERSION 3.19)
 project(klipper VERSION 0.3.0 LANGUAGES CXX)
 
+# Use an empty suffix for a stable release.
+set(KLIPPER_PRERELEASE "alpha.1")
+set(KLIPPER_VERSION "${PROJECT_VERSION}")
+if(NOT KLIPPER_PRERELEASE STREQUAL "")
+    if(NOT KLIPPER_PRERELEASE MATCHES "^(alpha|beta|rc)[.][1-9][0-9]*$")
+        message(FATAL_ERROR "Expected a prerelease such as alpha.1, beta.2 or rc.1")
+    endif()
+    string(APPEND KLIPPER_VERSION "-${KLIPPER_PRERELEASE}")
+endif()
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/klipper-version.txt" "${KLIPPER_VERSION}\n")
+
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
@@ -23,7 +34,7 @@ add_custom_target(klipper_build_info
     COMMAND ${CMAKE_COMMAND}
         "-DSOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR}"
         "-DOUTPUT_FILE=${CMAKE_CURRENT_BINARY_DIR}/generated/build_info.h"
-        "-DVERSION=${PROJECT_VERSION}"
+        "-DVERSION=${KLIPPER_VERSION}"
         "-DBUILD_NUMBER=${KLIPPER_BUILD_NUMBER}"
         "-DREQUIRE_GIT_METADATA=${KLIPPER_REQUIRE_GIT_METADATA}"
         -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/GenerateBuildInfo.cmake"
