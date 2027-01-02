@@ -14,7 +14,10 @@ if [[ ${1:-} == --distribution && ! -x /opt/klipper-runtime/runtime-x86_64 ]]; t
     output="$repo/build/ubuntu"
     mkdir -p "$output"
     echo "Building the AppImage and corresponding source in the Ubuntu Docker builder..."
-    image=$(docker build --quiet "$here")
+    iidfile=$(mktemp)
+    trap 'rm -f -- "$iidfile"' EXIT
+    docker build --progress=plain --iidfile "$iidfile" "$here"
+    image=$(cat "$iidfile")
     docker run --rm --user "$(id -u):$(id -g)" --tmpfs /tmp:exec \
         -e JOBS -e KLIPPER_BUILD_NUMBER \
         -v "$repo:/work:ro" -v "$output:/work/build" \

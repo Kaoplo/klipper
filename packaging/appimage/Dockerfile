@@ -9,10 +9,32 @@ RUN apk add --no-cache \
 WORKDIR /runtime
 COPY runtime/runtime.tsv ./
 COPY runtime/sources/ /out/sources/
-RUN while read -r name url sha license; do \
-        test -f "/out/sources/$name" || curl -fsSL --retry 3 --proto '=https' "$url" -o "/out/sources/$name" || exit 1; \
-        echo "$sha  /out/sources/$name" | sha256sum -c - || exit 1; \
-    done < runtime.tsv
+RUN <<'EOF'
+set -eu
+fetch() {
+    echo "Downloading $name from $1"
+    curl -fsSL --proto '=https' --connect-timeout 15 --max-time 90 \
+        --retry 3 --retry-all-errors --retry-max-time 120 "$1" -o "$archive"
+}
+
+while read -r name url sha license; do
+    archive="/out/sources/$name"
+    if [ -f "$archive" ]; then
+        echo "Using local $name"
+    elif ! fetch "$url"; then
+        case "$name" in
+            musl-1.2.5.tar.gz) fetch "https://sources.buildroot.net/musl/$name" ;;
+            zlib-1.3.1.tar.gz) fetch "https://distfiles.alpinelinux.org/distfiles/v3.21/$name" ;;
+            *) echo "Download failed for $name" >&2; exit 1 ;;
+        esac
+    fi
+    echo "$sha  $archive" | sha256sum -c - || {
+        echo "Expected SHA-256 $sha for $name, got:" >&2
+        sha256sum "$archive" >&2
+        exit 1
+    }
+done < runtime.tsv
+EOF
 
 FROM runtime-tools AS runtime-build
 COPY runtime/libraries.sh ./

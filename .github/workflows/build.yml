@@ -104,7 +104,8 @@ jobs:
         id: builder
         run: |
           set -o pipefail
-          image=$(docker build --quiet packaging/appimage)
+          docker build --progress=plain --iidfile "$RUNNER_TEMP/klipper-builder.id" packaging/appimage
+          image=$(cat "$RUNNER_TEMP/klipper-builder.id")
           packages=$(docker run --rm "$image" dpkg-query -W | sha256sum | cut -d' ' -f1)
           echo "image=$image" >> "$GITHUB_OUTPUT"
           echo "packages=$packages" >> "$GITHUB_OUTPUT"
