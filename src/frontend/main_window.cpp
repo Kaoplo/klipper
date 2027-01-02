@@ -6,6 +6,10 @@
 #include "build_info.h"
 
 #include <QClipboard>
+#include <QComboBox>
+#include <QDir>
+#include <QFile>
+#include <QPlainTextEdit>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QGuiApplication>
@@ -135,6 +139,40 @@ void MainWindow::setupUi() {
     setWindowTitle(QString::fromUtf8(build::summary));
 }
 
+static void showLicenseText(QWidget *parent, bool notices) {
+    QDialog viewer(parent);
+    viewer.setWindowTitle(notices ? "Third-party notices" : "License");
+    viewer.resize(720, 520);
+    auto *layout = new QVBoxLayout(&viewer);
+    auto *files = new QComboBox;
+    files->addItem(viewer.windowTitle(), notices ? ":/THIRD_PARTY_NOTICES.md" : ":/LICENSE");
+#ifdef KLIPPER_PORTABLE
+    if (notices) {
+        QDir root(QCoreApplication::applicationDirPath() + "/../share/licenses/klipper");
+        if (root.exists("DEPENDENCIES.txt"))
+            files->addItem("Dependency inventory", root.filePath("DEPENDENCIES.txt"));
+        for (const auto &folder : {"components", "LICENSES"}) {
+            QDir dir(root.filePath(folder));
+            for (const auto &entry : dir.entryList(QDir::Files, QDir::Name))
+                files->addItem(entry, dir.filePath(entry));
+        }
+    }
+#endif
+    layout->addWidget(files);
+    files->setVisible(files->count() > 1);
+    auto *text = new QPlainTextEdit;
+    text->setReadOnly(true);
+    layout->addWidget(text);
+    auto loadText = [files, text] {
+        QFile file(files->currentData().toString());
+        text->setPlainText(file.open(QIODevice::ReadOnly) ? QString::fromUtf8(file.readAll())
+                                                        : file.errorString());
+    };
+    QObject::connect(files, &QComboBox::currentIndexChanged, text, loadText);
+    loadText();
+    viewer.exec();
+}
+
 void MainWindow::showAbout() {
     QDialog dialog(this);
     dialog.setWindowTitle("About klipper");
@@ -151,6 +189,10 @@ void MainWindow::showAbout() {
     layout->addWidget(credits);
 
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, &dialog);
+    auto *license = buttons->addButton("License", QDialogButtonBox::ActionRole);
+    auto *notices = buttons->addButton("Third-party notices", QDialogButtonBox::ActionRole);
+    connect(license, &QPushButton::clicked, &dialog, [&dialog] { showLicenseText(&dialog, false); });
+    connect(notices, &QPushButton::clicked, &dialog, [&dialog] { showLicenseText(&dialog, true); });
     auto *copy = buttons->addButton("Copy build information", QDialogButtonBox::ActionRole);
     connect(copy, &QPushButton::clicked, &dialog,
             [details]() { QGuiApplication::clipboard()->setText(details); });

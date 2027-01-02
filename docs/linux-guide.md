@@ -1,5 +1,7 @@
 # Building and using Klipper on Linux
 
+For AppImage release candidates, follow the [redistribution and verification guide](redistribution.md).
+
 ## Testing a local AppImage
 
 Follow the [AppImage build instructions](appimage-plan.md#milestone-5--appimage) to create the image and its SHA-256 file. From the repository root, run the following commands. Substitute the version in your build if it differs.
