@@ -19,7 +19,7 @@ for module in linux-capture linux-pipewire linux-pulseaudio obs-ffmpeg obs-nvenc
     cp "$prefix/lib/obs-modules/core/$module.so" "$usr/lib/obs-modules/core/"
     cp -a "$prefix/share/obs/obs-modules/core/$module" "$usr/share/obs/obs-modules/core/"
 done
-cp -r "$repo"/{LICENSE,LICENSES,THIRD_PARTY_NOTICES.md} "$usr/share/licenses/klipper/"
+cp -R "$repo"/{LICENSE,LICENSES,THIRD_PARTY_NOTICES.md} "$usr/share/licenses/klipper/"
 # Restrict Qt discovery to client plugins. A desktop installation can also
 # contain unrelated KDE codecs, compositor plugins and platform themes.
 qt=$("${QMAKE:-qmake6}" -query QT_INSTALL_PLUGINS)

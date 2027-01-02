@@ -41,10 +41,8 @@ void ObsContext::stopGlibMainLoop() {
     }
 }
 #else
-void ObsContext::startGlibMainLoop() {
-}
-void ObsContext::stopGlibMainLoop() {
-}
+void ObsContext::startGlibMainLoop() {}
+void ObsContext::stopGlibMainLoop() {}
 #endif
 
 void ObsContext::log_callback(int log_level, const char *format, va_list args, void *param) {

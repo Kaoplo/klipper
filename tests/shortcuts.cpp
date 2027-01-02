@@ -29,9 +29,9 @@ public:
         if (m.member() == "Register") {
             identity = args.first().toString();
             if (QStandardPaths::locate(QStandardPaths::ApplicationsLocation, identity + ".desktop").isEmpty())
-                return bus.send(m.createErrorReply("org.freedesktop.portal.Error.Failed", "App info not found"));
-        }
-        else if (m.member() == "Get")
+                return bus.send(
+                    m.createErrorReply("org.freedesktop.portal.Error.Failed", "App info not found"));
+        } else if (m.member() == "Get")
             return bus.send(m.createReply(QVariant::fromValue(QDBusVariant(version))));
         else if (m.member() == "ConfigureShortcuts")
             configured = true;
@@ -191,7 +191,8 @@ private slots:
         QVERIFY(contents().contains("Exec=\"" + data.path().toUtf8() + "/Klipper 100%%.AppImage\"\n"));
         QVERIFY(!contents().contains(".mount_test"));
         QVERIFY(!QImage(":/512.png").isNull());
-        QCOMPARE(QImage(data.filePath("icons/hicolor/512x512/apps/hu.pawz.klipper.png")), QImage(":/512.png"));
+        QCOMPARE(QImage(data.filePath("icons/hicolor/512x512/apps/hu.pawz.klipper.png")),
+                 QImage(":/512.png"));
 
         QVERIFY(image.open(QIODevice::WriteOnly));
         image.write("replacement");

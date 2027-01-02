@@ -19,8 +19,7 @@
 #include <obs/obs.h>
 #include <string_view>
 
-static bool checkObs(const klipper::RuntimePaths &paths)
-{
+static bool checkObs(const klipper::RuntimePaths &paths) {
     klipper::RecordingConfig config;
     config.base_width = config.output_width = 640;
     config.base_height = config.output_height = 360;
@@ -43,19 +42,18 @@ static bool checkObs(const klipper::RuntimePaths &paths)
            registered(obs_enum_input_types, "pulse_output_capture") &&
            registered(obs_enum_input_types, "pulse_input_capture") &&
            registered(obs_enum_input_types, QGuiApplication::platformName().startsWith("wayland")
-                                               ? "pipewire-screen-capture-source" : "xshm_input");
+                                                ? "pipewire-screen-capture-source"
+                                                : "xshm_input");
 }
 #endif
 
-int main(int argc, char *argv[])
-{
+int main(int argc, char *argv[]) {
     QApplication app(argc, argv);
     QGuiApplication::setDesktopFileName(klipper::desktopId);
     QCoreApplication::setOrganizationDomain("pawz.hu");
     QCoreApplication::setApplicationName("klipper");
     QCoreApplication::setApplicationVersion(QString::fromUtf8(klipper::build::version));
-    std::cout << klipper::build::summary << '\n'
-              << klipper::build::details << std::endl;
+    std::cout << klipper::build::summary << '\n' << klipper::build::details << std::endl;
 
 #ifdef KLIPPER_PORTABLE
     const bool runtimeCheck = app.arguments().contains("--check-runtime");

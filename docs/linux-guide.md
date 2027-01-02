@@ -2,6 +2,24 @@
 
 For AppImage release candidates, follow the [redistribution and verification guide](redistribution.md).
 
+## Installing an AppImage
+
+Download the `klipper-appimage-x86_64-<run>.<attempt>` artifact from a successful [AppImage workflow](../.github/workflows/appimage.yml) run. Extract the ZIP into its own directory. Keep the matching inventory, checksums and source archive together. Run the following in that directory, substituting your version.
+
+```bash
+sha256sum --check SHA256SUMS
+install -Dm755 Klipper-0.2.2-x86_64.AppImage "$HOME/Applications/Klipper.AppImage"
+"$HOME/Applications/Klipper.AppImage"
+```
+
+Stop if a checksum fails. The install step restores the executable bit and gives the launcher a stable path. In **Settings → Shortcuts**, choose **Install Desktop Entry** if offered. Approve the shortcut and screen selection prompts.
+
+- **Update** by quitting Klipper, checking the new download and repeating the install command at the same path. Keep the previous image until you have checked recording and replay.
+- **Repair** a moved launcher by opening the new file directly and choosing **Update Desktop Entry**. Klipper preserves custom launchers. See [global shortcuts](#global-shortcuts) for native installs.
+- **Remove** by quitting Klipper and deleting the image. Under `${XDG_DATA_HOME:-$HOME/.local/share}`, inspect `applications/hu.pawz.klipper.desktop`. Remove it only if its Exec line points to that image. Remove `icons/hicolor/512x512/apps/hu.pawz.klipper.png` only if no other installation uses it. Leave settings and recordings in place.
+
+The x86-64 package includes OBS, FFmpeg and Qt. Graphics drivers and capture services come from the desktop. On Wayland, check PipeWire, the desktop portal and its desktop-specific backend. Audio capture requires a PulseAudio-compatible server. Hardware encoder availability depends on the GPU and driver. If FUSE mounting fails, check access to `/dev/fuse` and the presence of `fusermount3` or `fusermount`, or use the extraction command below.
+
 ## Testing a local AppImage
 
 Follow the [AppImage build instructions](appimage-plan.md#milestone-5--appimage) to create the image and its SHA-256 file. From the repository root, run the following commands. Substitute the version in your build if it differs.
@@ -13,7 +31,7 @@ chmod +x Klipper-0.2.2-x86_64.AppImage
 ./Klipper-0.2.2-x86_64.AppImage
 ```
 
-The AppImage includes Qt, OBS and FFmpeg. Use a graphical session with working graphics drivers, a PipeWire client and service, an audio service and the desktop portals for your session. If the runtime cannot mount the image with FUSE, use temporary extraction instead.
+For temporary extraction without FUSE, run this from the same directory.
 
 ```bash
 ./Klipper-0.2.2-x86_64.AppImage --appimage-extract-and-run
@@ -83,7 +101,9 @@ Run the executable from its build directory, or use `cmake --install build --pre
 
 ## GitHub Actions builds
 
-The [Build workflow](../.github/workflows/build.yml) compiles a Linux x86_64 Release build on pushes and pull requests. It uses an Arch Linux container to match the current development dependencies and OBS plugin paths. New commits cancel older runs for the same branch or pull request.
+The [four workflows](appimage-plan.md#milestone-7--github-actions) run on pushes to every branch, pull requests, version tags starting with `v` and manual dispatch. Tags do not publish releases.
+
+The [AppImage artifact](#installing-an-appimage) includes a portable executable and matching sources for seven days. The [Build workflow](../.github/workflows/build.yml) produces the native Arch Linux x86-64 package described below.
 
 Successful runs upload `klipper-linux-x86_64.tar.gz`, retained for 14 days. Download it from the run's **Artifacts** section in GitHub Actions, then extract and run it:
 
@@ -95,7 +115,7 @@ cd klipper-linux-x86_64/bin
 
 The archive includes the application executable, the `obs-ffmpeg-mux` and `obs-nvenc-test` helpers, artwork, the README, license texts, [third-party notices](../THIRD_PARTY_NOTICES.md) and a `build-packages.txt` inventory of the build environment. The tar archive preserves executable permissions.
 
-This is a dynamically linked development build for an up-to-date Arch Linux/CachyOS system. Install the runtime packages (`qt6-base`, `glib2`, and `obs-studio`) and configure capture services as described above; shared libraries and OBS plugins are not bundled. Other distributions may have incompatible library versions. The container uses rolling Arch packages, with the exact versions recorded in each artifact. CI verifies compilation, offscreen regression tests and packaging; it does not run graphical recording tests or publish GitHub Releases.
+This is a dynamically linked development build for an up-to-date Arch Linux/CachyOS system. Install the runtime packages (`qt6-base`, `glib2`, and `obs-studio`) and configure capture services as described above; shared libraries and OBS plugins are not bundled. Other distributions may have incompatible library versions. The container uses rolling Arch packages, with the exact versions recorded in each artifact. The separate [Tests workflow](../.github/workflows/tests.yml) runs offscreen regression tests. Live desktop tests and source collection for the native OBS helpers remain follow-up work.
 
 ## Run
 
@@ -283,6 +303,6 @@ When `dbus-run-session` is installed at configure time, CTest also tests shortcu
 
 Klipper allows one outstanding clip save. It shows the path after OBS signals completion and the file exists. If confirmation takes longer than 30 seconds, check the replay directory. Further saves wait for confirmation or a buffer restart.
 
-For development, open the root CMake project in your IDE or use `build/compile_commands.json` with clangd. A `.clang-tidy` configuration is provided, but static analysis is not automatically run by CMake. Keep changes focused, describe how they were validated, and include relevant console logs and environment details when reporting capture or encoding failures.
+For development, open the root CMake project in your IDE or use `build/compile_commands.json` with clangd. The [Lint workflow](../.github/workflows/lint.yml) checks all project C++ sources and headers against [.clang-format](../.clang-format). It uses Clang to generate the compilation database for [.clang-tidy](../.clang-tidy). Enabled bugprone diagnostics fail the job. Other tidy recommendations are advisory. ShellCheck fails on warnings and errors in the packaging scripts and AppRun. Keep changes focused, describe how they were validated, and include relevant console logs and environment details when reporting capture or encoding failures.
 
 Windows support needs further work before build instructions can be provided: current branches include a misspelled capture variable, a missing semicolon in audio capture, and platform-specific path handling to resolve. Hardware encoder modules may be loaded, but the default encoder is x264.

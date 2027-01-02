@@ -19,11 +19,10 @@ Check [Releases](https://github.com/Kaoplo/klipper/releases) for the latest down
 
 ## Testing the latest unstable build
 
-1. Open [GitHub Actions](https://github.com/Kaoplo/klipper/actions/workflows/build.yml) and select the latest successful run on `main`.
-2. Scroll down to **Artifacts** and download `klipper-linux-x86_64.tar.gz`.
-3. Extract the archive and run `bin/klipper-gui` from the extracted folder.
+Open GitHub Actions and choose the latest successful run on `main` for your system.
 
-The current development build targets Arch Linux and CachyOS on x86-64. It requires OBS Studio, Qt 6 and GLib on your system. See the [Linux guide](docs/linux-guide.md#github-actions-builds) for setup and troubleshooting.
+- **Linux x86-64 AppImage** — Download the artifact from [AppImage](.github/workflows/appimage.yml), extract the ZIP and follow the [installation guide](docs/linux-guide.md#installing-an-appimage). OBS is bundled.
+- **Native Arch Linux or CachyOS** — Download `klipper-linux-x86_64.tar.gz` from [Build](.github/workflows/build.yml), extract it and run `bin/klipper-gui`. Install the [native dependencies](docs/linux-guide.md#github-actions-builds) first.
 
 ## Building
 

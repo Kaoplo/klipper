@@ -7,6 +7,8 @@ common=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 repo=$(cd "$common/../.." && pwd)
 work="$repo/build/private"
 prefix="$work/prefix"
+# Used by the build scripts sourcing this file.
+# shellcheck disable=SC2034
 jobs=${JOBS:-4}
 mkdir -p "$work/downloads" "$prefix"
 export PKG_CONFIG_PATH="$prefix/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"

@@ -51,8 +51,7 @@ int obs_reset_video(obs_video_info *) {
 bool obs_reset_audio(const obs_audio_info *) {
     return failure != Failure::Audio;
 }
-void obs_post_load_modules() {
-}
+void obs_post_load_modules() {}
 bool obs_enum_input_types(size_t, const char **) {
     return false;
 }
@@ -124,8 +123,7 @@ obs_properties_t *obs_get_source_properties(const char *id) {
 void obs_source_set_audio_mixers(obs_source_t *, uint32_t mask) {
     mixerMasks.push_back(mask);
 }
-void obs_set_output_source(uint32_t, obs_source_t *) {
-}
+void obs_set_output_source(uint32_t, obs_source_t *) {}
 uint32_t obs_source_get_output_flags(const obs_source_t *) {
     return OBS_SOURCE_AUDIO | OBS_SOURCE_VIDEO;
 }
@@ -156,12 +154,9 @@ void obs_encoder_release(obs_encoder_t *encoder) {
     --live;
     delete encoder;
 }
-void obs_encoder_update(obs_encoder_t *, obs_data_t *) {
-}
-void obs_encoder_set_video(obs_encoder_t *, video_t *) {
-}
-void obs_encoder_set_audio(obs_encoder_t *, audio_t *) {
-}
+void obs_encoder_update(obs_encoder_t *, obs_data_t *) {}
+void obs_encoder_set_video(obs_encoder_t *, video_t *) {}
+void obs_encoder_set_audio(obs_encoder_t *, audio_t *) {}
 
 obs_output_t *obs_output_create(const char *id, const char *, obs_data_t *, obs_data_t *) {
     const bool replay = std::strcmp(id, "replay_buffer") == 0;
@@ -184,10 +179,8 @@ void obs_output_release(obs_output_t *output) {
     proc_handler_destroy(output->procedures);
     delete output;
 }
-void obs_output_update(obs_output_t *, obs_data_t *) {
-}
-void obs_output_set_video_encoder(obs_output_t *, obs_encoder_t *) {
-}
+void obs_output_update(obs_output_t *, obs_data_t *) {}
+void obs_output_set_video_encoder(obs_output_t *, obs_encoder_t *) {}
 void obs_output_set_audio_encoder(obs_output_t *, obs_encoder_t *, size_t index) {
     attached.push_back(index);
 }
@@ -201,8 +194,7 @@ bool obs_output_start(obs_output_t *) {
     ++starts;
     return true;
 }
-void obs_output_stop(obs_output_t *) {
-}
+void obs_output_stop(obs_output_t *) {}
 
 // OBS filename formatting consults the global core, which the fake never boots.
 char *os_generate_formatted_filename(const char *, bool, const char *format) {
