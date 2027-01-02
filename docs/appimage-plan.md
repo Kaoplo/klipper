@@ -116,6 +116,7 @@ Use one of these entry points from the repository root. The [build prerequisites
 
 | Command | Starting point |
 | --- | --- |
+| `packaging/appimage/build.sh --distribution` | Run the [Ubuntu Docker build](redistribution.md) and verify the AppImage, source archive, inventory and checksums together. |
 | `packaging/appimage/build.sh` | Build private dependencies, compile Klipper, stage the AppDir and package it. |
 | `packaging/appimage/build.sh --reuse-private` | Reuse the private dependency installation, rebuild Klipper and package it. |
 | `packaging/appimage/package.sh` | Package the existing `build/Klipper.AppDir` without rebuilding. |

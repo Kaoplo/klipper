@@ -7,12 +7,12 @@ Use this mode to prepare a candidate for review. Keep the whole set together for
 Start from a reviewed checkout on Linux x86-64. Use a fresh output directory for releases. The source snapshot includes tracked and non-ignored untracked files in the project source, asset, packaging, test, license and documentation directories. Check `git status --short` before building. Keep credentials outside these directories.
 
 ```bash
-mkdir -p build/ubuntu
-docker build -t klipper-builder -f packaging/appimage/Dockerfile packaging/appimage
-docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work:ro" \
-    -v "$PWD/build/ubuntu:/work/build" klipper-builder packaging/appimage/build.sh --distribution
-packaging/appimage/verify-distribution.sh build/ubuntu/appimage/dist/distribution
+packaging/appimage/build.sh --distribution
 ```
+
+Run this single command on the host with Docker and BuildKit available. It builds the Ubuntu image, runs the distribution build inside it and prints the host path to `build/ubuntu/appimage/dist/distribution/Klipper-<version>-corresponding-source.tar.xz`. Inside the project builder the same command runs directly and writes to `/work/build/appimage/dist/distribution/`.
+
+The command already runs `package.sh`. Calling that script separately on your host only repackages the native AppDir into `build/appimage/dist/`. Always pair the source archive with the AppImage in its own distribution directory.
 
 The [build script](../packaging/appimage/build.sh) runs the full private build. The default and `--reuse-private` modes still produce local test images. Distribution mode needs Git, Python 3.11 or newer, network access and Ubuntu 24.04's APT configuration. The [source downloader](../packaging/common/ubuntu-sources.sh) uses private APT lists under the build directory. If an exact installed revision has disappeared from the indexes, refresh the builder and rebuild or restore matching signed indexes. Never substitute a newer source for an older binary.
 
