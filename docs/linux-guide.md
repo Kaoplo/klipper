@@ -1,5 +1,24 @@
 # Building and using Klipper on Linux
 
+## Testing a local AppImage
+
+Follow the [AppImage build instructions](appimage-plan.md#milestone-5--appimage) to create the image and its SHA-256 file. From the repository root, run the following commands. Substitute the version in your build if it differs.
+
+```bash
+cd build/appimage/dist
+sha256sum --check Klipper-0.2.2-x86_64.AppImage.sha256
+chmod +x Klipper-0.2.2-x86_64.AppImage
+./Klipper-0.2.2-x86_64.AppImage
+```
+
+The AppImage includes Qt, OBS and FFmpeg. Use a graphical session with working graphics drivers, a PipeWire client and service, an audio service and the desktop portals for your session. If the runtime cannot mount the image with FUSE, use temporary extraction instead.
+
+```bash
+./Klipper-0.2.2-x86_64.AppImage --appimage-extract-and-run
+```
+
+For startup diagnostics, add `--check-runtime` to validate bundled files or `--check-obs` to initialize OBS and check capture sources, encoders and outputs. Both commands exit before recording. See [global shortcuts](#global-shortcuts) for launcher installation and relocation.
+
 ## Development environment
 
 You need:
@@ -14,7 +33,7 @@ You need:
 | OBS plugins, graphics module, data files, and helpers (`obs-ffmpeg-mux`, `obs-nvenc-test`) | Runtime capture, encoding, and file output |
 | pkg-config and GLib development files | Linux GLib event loop used for portal integration |
 
-The Linux regression tests also require Qt 6 Test. Use `-DBUILD_TESTING=OFF` for an application-only build. Dependencies are supplied by the system; the repository does not download or vendor them.
+The Linux regression tests also require Qt 6 Test. Use `-DBUILD_TESTING=OFF` for an application-only build. Native development builds use system dependencies. The separate AppImage scripts download pinned sources and packaging tools.
 
 ### Arch Linux / CachyOS
 
@@ -34,7 +53,7 @@ Install equivalent compiler, CMake, Qt 6 Widgets and D-Bus, GLib, libobs develop
 
 Native builds use `/usr/lib/obs-modules/core` and `/usr/share/obs/obs-modules/core` when the core FFmpeg plugin is present there. Otherwise they use `/usr/lib/obs-plugins` and `/usr/share/obs/obs-plugins`. [RuntimePaths](../src/recording_engine/core/runtime_paths.cpp) handles discovery separately from recording settings.
 
-The [AppImage plan](appimage-plan.md) describes the experimental Linux portable build. It requires a staged runtime. Keep `KLIPPER_PORTABLE` off for normal development.
+Keep `KLIPPER_PORTABLE` off for normal development.
 
 The compiler must be able to resolve `<obs/obs.h>`, and CMake must find the `obs` library. For a custom Qt installation, pass `-DCMAKE_PREFIX_PATH=/path/to/Qt/6.x/compiler` when configuring. The build currently locates libobs with `find_library`, so custom OBS installations may also need `-DOBS_INCLUDE_DIR=/path/to/include` and `-DOBS_LIB=/absolute/path/to/libobs.so`.
 

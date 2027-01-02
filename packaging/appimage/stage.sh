@@ -41,4 +41,8 @@ export NO_STRIP=1
 "$tools/linuxdeploy/squashfs-root/AppRun" --appdir "$appdir" \
     --deploy-deps-only "$usr/lib/obs-modules/core" "${args[@]}" \
     --custom-apprun "$here/AppRun"
+# Keep VA-API available on desktops without the client libraries. The host
+# pair can be newer and use a different driver directory than our builder.
+mkdir "$usr/lib/va-fallback"
+mv "$usr/lib"/libva{,-drm}.so.2 "$usr/lib/va-fallback/"
 ln -sf hu.pawz.klipper.png "$appdir/.DirIcon"

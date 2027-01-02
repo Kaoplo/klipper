@@ -1,6 +1,6 @@
 # Packaging Klipper for Linux
 
-**Linux x86-64** · The [standalone AppDir](appimage-plan.md#milestone-4--standalone-appdir) has been tested on CachyOS. AppImage generation and Flatpak packaging are planned.
+**Linux x86-64** · The [AppImage](appimage-plan.md#milestone-5--appimage) has been tested on CachyOS. Flatpak packaging is planned.
 
 The goal is to let someone download Klipper, record a screen and save a replay **without installing OBS Studio**. Start with an AppImage while the game and VR integrations are being designed. Use the same dependency versions and installation layout for a later Flatpak.
 
