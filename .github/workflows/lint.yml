@@ -18,7 +18,15 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  check-pr:
+    if: github.event_name == 'push' && github.ref_type == 'branch' && github.ref_name != github.event.repository.default_branch
+    permissions:
+      pull-requests: read
+    uses: ./.github/workflows/check-pr.yml
+
   linux:
+    needs: check-pr
+    if: ${{ !cancelled() && needs.check-pr.outputs.duplicate != 'true' }}
     name: C++ and shell
     runs-on: ubuntu-24.04
     container: archlinux:base-devel

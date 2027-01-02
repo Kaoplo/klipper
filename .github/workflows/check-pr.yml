@@ -1,0 +1,41 @@
+# SPDX-FileCopyrightText: 2027 Kaoplo
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+name: Check for an open pull request
+
+on:
+  workflow_call:
+    outputs:
+      duplicate:
+        description: An open PR covers this branch push
+        value: ${{ jobs.lookup.outputs.duplicate }}
+
+jobs:
+  lookup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions:
+      pull-requests: read
+    outputs:
+      duplicate: ${{ steps.pr.outputs.duplicate }}
+    steps:
+      - name: Match the repository, branch and pushed commit
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          duplicate=false
+          if number=$(timeout 30s gh api --method GET "repos/$GITHUB_REPOSITORY/pulls" \
+              -f state=open -f "head=$GITHUB_REPOSITORY_OWNER:$GITHUB_REF_NAME" -F per_page=100 |
+              jq -r --arg repo "$GITHUB_REPOSITORY" --arg branch "$GITHUB_REF_NAME" --arg sha "$GITHUB_SHA" '
+                first(.[] | select(.head.repo.full_name == $repo and .head.ref == $branch and .head.sha == $sha)
+                  | .number) // empty'); then
+            if [[ -n $number ]]; then
+              echo "PR #$number covers this commit. Skipping duplicate push jobs."
+              duplicate=true
+            fi
+          else
+            echo "::warning::Could not check open PRs. Running the push jobs."
+          fi
+          echo "duplicate=$duplicate" >> "$GITHUB_OUTPUT"
