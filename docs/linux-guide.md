@@ -4,10 +4,10 @@ For AppImage release candidates, follow the [redistribution and verification gui
 
 ## Installing an AppImage
 
-Download the `klipper-appimage-x86_64-<run>.<attempt>` artifact from a successful [AppImage workflow](../.github/workflows/appimage.yml) run. Extract the ZIP into its own directory. Keep the matching inventory, checksums and source archive together. Run the following in that directory, substituting your version.
+Download the `klipper-appimage-x86_64-<run>.<attempt>` artifact from a successful [Build workflow](../.github/workflows/build.yml) run. Extract the ZIP into its own directory. The source download is optional for installation. Run the following in that directory, substituting your version.
 
 ```bash
-sha256sum --check SHA256SUMS
+sha256sum --check Klipper-0.2.2-x86_64.AppImage.sha256
 install -Dm755 Klipper-0.2.2-x86_64.AppImage "$HOME/Applications/Klipper.AppImage"
 "$HOME/Applications/Klipper.AppImage"
 ```
@@ -101,11 +101,14 @@ Run the executable from its build directory, or use `cmake --install build --pre
 
 ## GitHub Actions builds
 
-The [four workflows](appimage-plan.md#milestone-7--github-actions) run on pushes to every branch, pull requests, version tags starting with `v` and manual dispatch. Tags do not publish releases.
+The [three workflows](appimage-plan.md#milestone-7--github-actions) run on pushes to every branch, pull requests, version tags starting with `v` and manual dispatch. Tags do not publish releases.
 
-The [AppImage artifact](#installing-an-appimage) includes a portable executable and matching sources for seven days. The [Build workflow](../.github/workflows/build.yml) produces the native Arch Linux x86-64 package described below.
+The [Build workflow](../.github/workflows/build.yml) runs the native and AppImage jobs in parallel. The AppImage job provides two downloads for seven days. Use the same run and attempt for both.
 
-Successful runs upload `klipper-linux-x86_64.tar.gz`, retained for 14 days. Download it from the run's **Artifacts** section in GitHub Actions, then extract and run it:
+- `klipper-appimage-x86_64-<run>.<attempt>` contains the [executable](#installing-an-appimage), its checksum, the dependency inventory and the full `SHA256SUMS` manifest.
+- `klipper-appimage-source-<run>.<attempt>` contains the corresponding source tarball and its checksum. Extract the ZIP and run `sha256sum --check corresponding-source.sha256`. To verify the complete set, extract both ZIPs into the same directory and run `sha256sum --check SHA256SUMS`.
+
+The native Arch Linux x86-64 job uploads `klipper-linux-x86_64.tar.gz`, retained for 14 days. Download it from the run's **Artifacts** section in GitHub Actions, then extract and run it:
 
 ```bash
 tar -xzf klipper-linux-x86_64.tar.gz
