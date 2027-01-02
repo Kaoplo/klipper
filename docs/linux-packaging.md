@@ -1,6 +1,6 @@
 # Packaging Klipper for Linux
 
-**Proposal for Linux x86-64** · Based on Klipper 0.2.2 at `4eb1db2` and the installed OBS 33.0.3 runtime. Neither portable format has been built or tested yet.
+**Linux x86-64** · The [standalone AppDir](appimage-plan.md#milestone-4--standalone-appdir) has been tested on CachyOS. AppImage generation and Flatpak packaging are planned.
 
 The goal is to let someone download Klipper, record a screen and save a replay **without installing OBS Studio**. Start with an AppImage while the game and VR integrations are being designed. Use the same dependency versions and installation layout for a later Flatpak.
 
@@ -87,7 +87,7 @@ share/
 Choose the oldest Linux baseline to support and build Klipper and its bundled libraries against it. A binary built on rolling Arch may require a newer glibc than an older LTS desktop provides. Follow the [AppImage compatibility guidance](https://docs.appimage.org/reference/best-practices.html).
 
 1. Install the shared tree under `Klipper.AppDir/usr`. Put `AppRun`, the desktop file and the matching icon at the AppDir root.
-2. Stage the dynamically loaded OBS files explicitly. Use [linuxdeploy](https://docs.appimage.org/packaging-guide/from-source/linuxdeploy-user-guide.html) and its [Qt plugin](https://github.com/linuxdeploy/linuxdeploy-plugin-qt) to collect dependencies and Qt integrations. Check library search paths for the helpers as well as the GUI.
+2. Stage the dynamically loaded OBS files explicitly. Select Qt client plugins with [stage.sh](../packaging/appimage/stage.sh) and collect dependencies with [linuxdeploy](https://docs.appimage.org/packaging-guide/from-source/linuxdeploy-user-guide.html). Check library search paths for the helpers as well as the GUI.
 3. Have `AppRun` expose the packaged binaries and plugins to Klipper, including `ffmpeg`. Build the image with [appimagetool](https://github.com/AppImage/appimagetool). Test both the staged tree and the mounted image.
 4. The [desktop launcher](../src/frontend/shortcuts/desktop_launcher.cpp) uses the persistent [`APPIMAGE` path](https://docs.appimage.org/packaging-guide/environment-variables.html). The executable inside `APPDIR` disappears when unmounted. Check shortcuts after a restart and test **Update Desktop Entry** after moving the image.
 

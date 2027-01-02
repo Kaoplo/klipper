@@ -107,6 +107,8 @@ The [portable build](docs/appimage-plan.md#milestone-3--private-dependencies) us
 
 The build also uses NVIDIA's [NVENC headers](https://github.com/FFmpeg/nv-codec-headers/blob/n13.0.19.0/include/ffnvcodec/nvEncodeAPI.h) and Troy D. Hanson's [uthash](https://github.com/troydhanson/uthash/blob/v2.3.0/src/uthash.h). The respective headers contain their copyright and permission notices.
 
+The experimental AppDir also includes Qt client plugins and shared libraries collected by [linuxdeploy](https://github.com/linuxdeploy/linuxdeploy). The exact library set depends on the build environment. The [redistribution milestone](docs/appimage-plan.md#milestone-6--redistribution) covers the full inventory, license texts and corresponding source for release builds.
+
 ## Build versions and sources
 
 The repository contains the application source. Build instructions are in the [Linux guide](docs/linux-guide.md). **About** identifies the Klipper revision. Each GitHub Actions archive includes `build-packages.txt`, which records the Arch Linux package versions used for that build. The OBS links above refer to the reviewed 33.0.3 source tree. The rolling CI environment may use a different release.

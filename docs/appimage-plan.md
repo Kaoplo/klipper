@@ -6,7 +6,7 @@ The first deliverable is a GitHub Actions artifact. Public release publication, 
 
 ## Milestones
 
-Milestones 1–3 are implemented. The private dependency build has been verified on CachyOS x86-64. Milestones 4–8 remain planned. Recording on a clean machine and real desktop integration with a mounted AppImage still need verification.
+Milestones 1–4 are implemented. The private dependency build and AppDir have been tested on CachyOS x86-64. Milestones 5–8 remain planned. Recording on a clean machine and real desktop integration with a mounted AppImage still need verification.
 
 | Step | Deliverable | Acceptance check |
 | --- | --- | --- |
@@ -69,12 +69,42 @@ Use a checkout path without spaces for the upstream Make builds. Install a C/C++
 - [build-klipper.sh](../packaging/common/build-klipper.sh) compiles `build/private/klipper-build/klipper-gui` in portable mode with explicit private OBS paths. Rerun this step alone after editing Klipper. The build directory lacks the final AppDir layout.
 - [verify-private.sh](../packaging/common/verify-private.sh) inspects linkage and symbols with the private library directory first, checks module data, helpers, license inputs and encoder availability, then encodes a synthetic H.264/AAC MP4 and copies its video stream into a second MP4. Inspect `build/private/linkage.txt` and `build/private/build-info.txt` for the resulting library paths and tool versions. These checks do not require recording the desktop or GPU access.
 
-The release target remains Ubuntu 24.04 LTS. [OBS 33.0.3 requires FFmpeg 8.0](https://github.com/obsproject/obs-studio/blob/33.0.3/libobs/CMakeLists.txt), while [Ubuntu 24.04 supplies FFmpeg 6.1](https://packages.ubuntu.com/noble/ffmpeg). Repeat the build on that baseline with Wayland-capable Qt 6.5 or newer and check symbol versions before claiming compatibility. Review all transitive libraries and notices during staging and redistribution.
+The release target remains Ubuntu 24.04 LTS. [OBS 33.0.3 requires FFmpeg 8.0](https://github.com/obsproject/obs-studio/blob/33.0.3/libobs/CMakeLists.txt), while [Ubuntu 24.04 supplies FFmpeg 6.1](https://packages.ubuntu.com/noble/ffmpeg). Repeat the build on that baseline with its Wayland-capable Qt 6 packages and check symbol versions before claiming compatibility. Review all transitive libraries and notices during staging and redistribution.
 
 ## Milestone 4 — Standalone AppDir
 
-- `packaging/appimage/Dockerfile` defines the baseline environment. `packaging/appimage/build.sh` is the proposed single entry point for local and CI builds. Install into `build/Klipper.AppDir/usr` and collect dependencies with linuxdeploy and its Qt plugin. Test the staged directory on a clean desktop without system OBS, Qt development packages or the FFmpeg command.
-- `packaging/appimage/AppRun` sets package-local executable, library and Qt plugin search paths for Klipper and its helpers. Preserve arguments and working directory. Leave glibc, GPU drivers, desktop portals and audio daemons to the host.
+Run the [build script](../packaging/appimage/build.sh) from the repository root with the milestone 3 prerequisites, qmake6, the Qt Wayland and XCB plugins, and util-linux. The first run downloads a checksum-pinned linuxdeploy release and extracts it without FUSE.
+
+```bash
+packaging/appimage/build.sh
+build/Klipper.AppDir/AppRun
+```
+
+With a verified milestone 3 build, use `packaging/appimage/build.sh --reuse-private` to rebuild Klipper and stage the existing dependencies. Each build replaces the generated `build/Klipper.AppDir` after verification. Copy the entire directory with symlinks preserved when testing elsewhere.
+
+[Staging](../packaging/appimage/stage.sh) installs the GUI, helpers, FFmpeg, six OBS modules, shaders, locale data, desktop assets and project notices. It selects Qt client plugins from the qmake6 installation, then runs linuxdeploy on those plugins and the OBS modules. Explicit selection avoids pulling unrelated KDE codecs into the package. [AppRun](../packaging/appimage/AppRun) resolves binaries, libraries and Qt plugins relative to its own location and forwards arguments. The host supplies glibc, display and graphics libraries, GPU drivers, the PipeWire client and service, audio services and desktop portals.
+
+### Verification
+
+```bash
+packaging/appimage/verify.sh
+# Run these in a graphical session with the corresponding backend available
+QT_QPA_PLATFORM=wayland build/Klipper.AppDir/AppRun --check-obs
+QT_QPA_PLATFORM=xcb build/Klipper.AppDir/AppRun --check-obs
+```
+
+[Verification](../packaging/appimage/verify.sh) copies the tree into a path containing spaces, checks symlinks, executable permissions, shared library resolution and symbols, starts Qt offscreen with `--check-runtime`, and exercises H.264/AAC encoding and video-only remuxing. The optional `--check-obs` initializes graphics and checks source, encoder and output registration without creating capture sources.
+
+On CachyOS, the relocated AppDir passed Wayland and XWayland initialization with host OBS, FFmpeg and Qt masked using Bubblewrap. A separate temporary harness linked against Klipper’s recording engine used the staged runtime on an isolated Xvfb desktop. It saved a six-second recording and a 4.04-second replay concurrently with audio capture disabled. Verify live portal selection, audio devices, settings changes, shortcut registration and hardware encoding on clean target desktops before release.
+
+### Ubuntu 24.04 build environment
+
+Use a fresh checkout for this build so local CMake caches and libraries stay out of the container. The [Dockerfile](../packaging/appimage/Dockerfile) uses Ubuntu’s Qt 6.4.2 packages. The package names have been checked against the Ubuntu archive. Building and running the container still need verification.
+
+```bash
+docker build -t klipper-builder packaging/appimage
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" klipper-builder
+```
 
 ## Milestone 5 — AppImage
 
