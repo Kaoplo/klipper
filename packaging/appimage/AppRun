@@ -1,0 +1,10 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2027 Kaoplo
+# SPDX-License-Identifier: GPL-3.0-or-later
+set -eu
+root=$(dirname "$(readlink -f "$0")")
+export PATH="$root/usr/bin:$PATH"
+export LD_LIBRARY_PATH="$root/usr/lib"
+export QT_PLUGIN_PATH="$root/usr/plugins"
+export QT_QPA_PLATFORM_PLUGIN_PATH="$QT_PLUGIN_PATH/platforms"
+exec "$root/usr/bin/klipper-gui" "$@"
