@@ -3,6 +3,8 @@
 
 <RCC>
     <qresource prefix="/">
+        <file alias="LICENSE">../LICENSE</file>
+        <file alias="THIRD_PARTY_NOTICES.md">../THIRD_PARTY_NOTICES.md</file>
         <file>512.png</file>
         <file>hu.pawz.klipper.desktop</file>
     </qresource>

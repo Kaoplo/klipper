@@ -6,7 +6,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 build="$here/../../build"
 appdir="$build/Klipper.AppDir"
 tools="$build/appimage/tools"
-dist="$build/appimage/dist"
+dist=${1:-"$build/appimage/dist"}
 mkdir -p "$tools" "$dist"
 exec 8>"$tools/package.lock"
 flock -n 8 || { echo "Another AppImage build is running." >&2; exit 1; }
@@ -23,13 +23,20 @@ fetch() {
 
 fetch appimagetool-1.9.1 ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0 \
     https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
-fetch runtime-20251108 2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d \
-    https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64
 chmod +x "$tools/appimagetool-1.9.1"
 
 # appimagetool can rewrite desktop assets. Work on a private copy.
 temp=$(mktemp -d "$build/appimage/package.XXXXXXXX")
 trap 'rm -rf -- "$temp"' EXIT
+runtime=/opt/klipper-runtime
+if [[ ! -d $runtime ]]; then
+    # Native packaging uses the same isolated Alpine stage as the Ubuntu builder.
+    runtime="$temp/runtime"
+    docker build --target runtime --output "type=local,dest=$runtime" "$here"
+fi
+(cd "$runtime" && sha256sum --strict --check SHA256SUMS)
+(cd "$here" && sha256sum Dockerfile && cd runtime && sha256sum runtime.tsv libraries.sh build.sh) |
+    diff -u "$runtime/recipe.sha256" - || { echo "Rebuild the Klipper Docker image." >&2; exit 1; }
 cp -a --reflink=auto "$appdir" "$temp/AppDir"
 # Use the version compiled into this AppDir even if the checkout has changed.
 info=$(QT_QPA_PLATFORM=offscreen timeout 15 "$temp/AppDir/AppRun" --check-runtime)
@@ -38,7 +45,8 @@ version=${BASH_REMATCH[1]}
 name="Klipper-$version-x86_64.AppImage"
 cd "$temp"
 ARCH=x86_64 VERSION="$version" "$tools/appimagetool-1.9.1" --appimage-extract-and-run \
-    --runtime-file "$tools/runtime-20251108" --comp zstd --no-appstream AppDir "$name"
+    --runtime-file "$runtime/runtime-x86_64" --comp zstd --no-appstream AppDir "$name"
+python3 "$here/runtime/verify.py" "$name" "$(sha256sum < "$runtime/runtime-x86_64" | cut -d' ' -f1)"
 chmod +x "$name"
 sha256sum "$name" > "$name.sha256"
 "$here/verify.sh" "$temp/$name"

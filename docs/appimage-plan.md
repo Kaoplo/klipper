@@ -6,7 +6,7 @@ The first deliverable is a GitHub Actions artifact. Public release publication, 
 
 ## Milestones
 
-Milestones 1–5 are implemented. The AppImage has been tested on CachyOS x86-64. Milestones 6–8 remain planned. Recording on a clean machine and real desktop integration with a mounted AppImage still need verification.
+Milestones 1–6 are implemented. The AppImage has been tested on CachyOS x86-64. Milestones 7–8 remain planned. Recording on a clean machine and real desktop integration with a mounted AppImage still need verification.
 
 | Step | Deliverable | Acceptance check |
 | --- | --- | --- |
@@ -120,7 +120,7 @@ Use one of these entry points from the repository root. The [build prerequisites
 | `packaging/appimage/build.sh --reuse-private` | Reuse the private dependency installation, rebuild Klipper and package it. |
 | `packaging/appimage/package.sh` | Package the existing `build/Klipper.AppDir` without rebuilding. |
 
-The [packager](../packaging/appimage/package.sh) checks the SHA-256 digests of appimagetool 1.9.1 and the 20251108 x86-64 Type 2 runtime. It reads the compiled version from the staged application, compresses a copy of the AppDir with Zstandard and writes `build/appimage/dist/Klipper-<version>-x86_64.AppImage` and the matching `.sha256` file after verification. Both packaging and automated verification work without FUSE.
+The [packager](../packaging/appimage/package.sh) verifies appimagetool 1.9.1 and uses the [source-built Type 2 runtime](redistribution.md#runtime-provenance). Outside the Ubuntu builder, packaging requires Docker with BuildKit and Python 3 to build and check the same Alpine runtime stage. It reads the compiled version from the staged application, compresses a copy of the AppDir with Zstandard and writes `build/appimage/dist/Klipper-<version>-x86_64.AppImage` and the matching `.sha256` file after verification. Both packaging and automated verification work without FUSE.
 
 Run `packaging/appimage/verify.sh build/appimage/dist/Klipper-0.2.2-x86_64.AppImage` to repeat the checks. The verifier checks the digest, execute permission, architecture and Type 2 signature, runs a renamed image using temporary extraction, then applies the AppDir checks to its extracted contents. See the [Linux guide](linux-guide.md#testing-a-local-appimage) for normal launch and FUSE troubleshooting.
 
@@ -128,8 +128,7 @@ Both the Ubuntu 24.04 and CachyOS builds passed mounted startup on CachyOS with 
 
 ## Milestone 6 — Redistribution
 
-- `packaging/common/collect-licenses.sh` collects applicable texts, notices, build inputs and corresponding source for distributed components. Retain the exact source for each downloadable artifact.
-- Include the dependency inventory, checksums, patches, configuration options and build scripts. Verify the source archive can reproduce the packaged configuration before distributing binaries.
+Use [distribution mode](redistribution.md) for a candidate release. The [collector](../packaging/common/redistribution.py) inventories staged binaries and collects license texts, Ubuntu sources, pinned private archives and build metadata. The [verifier](../packaging/appimage/verify-distribution.sh) checks the source archive and embedded notices against the image. Review runtime provenance and rebuild from the archive before publication.
 
 ## Milestone 7 — GitHub Actions
 

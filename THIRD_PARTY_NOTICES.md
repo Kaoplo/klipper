@@ -107,7 +107,7 @@ The [portable build](docs/appimage-plan.md#milestone-3--private-dependencies) us
 
 The build also uses NVIDIA's [NVENC headers](https://github.com/FFmpeg/nv-codec-headers/blob/n13.0.19.0/include/ffnvcodec/nvEncodeAPI.h) and Troy D. Hanson's [uthash](https://github.com/troydhanson/uthash/blob/v2.3.0/src/uthash.h). The respective headers contain their copyright and permission notices.
 
-The experimental AppDir also includes Qt client plugins and shared libraries collected by [linuxdeploy](https://github.com/linuxdeploy/linuxdeploy). The exact library set depends on the build environment. The [redistribution milestone](docs/appimage-plan.md#milestone-6--redistribution) covers the full inventory, license texts and corresponding source for release builds.
+The AppImage includes Qt plugins and shared libraries collected by [linuxdeploy](https://github.com/linuxdeploy/linuxdeploy) and the [Type 2 runtime](https://github.com/AppImage/type2-runtime). Distribution builds include package copyrights, component licenses and a dependency inventory under `usr/share/licenses/klipper`. Open **About → Third-party notices** to read them offline. See the [redistribution guide](docs/redistribution.md) for the matching source archive and runtime provenance limitations.
 
 ## Build versions and sources
 

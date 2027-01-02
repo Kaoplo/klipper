@@ -1,0 +1,51 @@
+apparmor	LGPL-2.1-or-later
+brotli	MIT
+bzip2	bzip2-1.0.6
+dbus	AFL-2.1 OR GPL-2.0-or-later
+double-conversion	BSD-3-Clause
+flac	BSD-3-Clause
+gcc-14	GPL-3.0-or-later WITH GCC-exception-3.1
+glib2.0	LGPL-2.1-or-later
+graphite2	LGPL-2.1-or-later OR MPL-1.1 OR GPL-2.0-or-later
+icu	MIT
+jansson	MIT
+lame	LGPL-2.0-or-later
+libasyncns	LGPL-2.1-or-later
+libb2	CC0-1.0
+libbsd	BSD-3-Clause
+libcap2	BSD-3-Clause OR GPL-2.0-only
+libffi	MIT
+libgcrypt20	LGPL-2.1-or-later
+libjpeg-turbo	IJG AND BSD-3-Clause AND Zlib
+libmd	BSD-3-Clause
+libogg	BSD-3-Clause
+libpng1.6	libpng-2.0
+libselinux	LicenseRef-Public-Domain
+libsndfile	LGPL-2.1-or-later
+libva	MIT
+libvorbis	BSD-3-Clause
+libxau	MIT
+libxcb	MIT
+libxdmcp	MIT
+libxkbcommon	MIT
+libzstd	BSD-3-Clause OR GPL-2.0-only
+lz4	BSD-2-Clause
+md4c	MIT
+mpg123	LGPL-2.1-only
+opus	BSD-3-Clause
+pciutils	GPL-2.0-or-later
+pcre2	BSD-3-Clause
+pulseaudio	LGPL-2.1-or-later
+qt6-base	LGPL-3.0-only
+qt6-wayland	LGPL-3.0-only
+simde	MIT
+svt-av1	BSD-3-Clause-Clear
+systemd	LGPL-2.1-or-later
+util-linux	LGPL-2.1-or-later
+wayland	MIT
+xcb-util	MIT
+xcb-util-image	MIT
+xcb-util-keysyms	MIT
+xcb-util-renderutil	MIT
+xcb-util-wm	MIT
+xz-utils	LicenseRef-Public-Domain
