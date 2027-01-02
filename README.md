@@ -19,10 +19,10 @@ Check [Releases](https://github.com/Kaoplo/klipper/releases) for the latest down
 
 ## Testing the latest unstable build
 
-Open GitHub Actions and choose the latest successful run on `main` for your system.
+Open the latest successful [Build](.github/workflows/build.yml) run on `main` and choose an artifact for your system.
 
-- **Linux x86-64 AppImage** — Download the artifact from [AppImage](.github/workflows/appimage.yml), extract the ZIP and follow the [installation guide](docs/linux-guide.md#installing-an-appimage). OBS is bundled.
-- **Native Arch Linux or CachyOS** — Download `klipper-linux-x86_64.tar.gz` from [Build](.github/workflows/build.yml), extract it and run `bin/klipper-gui`. Install the [native dependencies](docs/linux-guide.md#github-actions-builds) first.
+- **Linux x86-64 AppImage** — Download the `klipper-appimage-x86_64-…` artifact, extract the ZIP and follow the [installation guide](docs/linux-guide.md#installing-an-appimage). OBS is bundled.
+- **Native Arch Linux or CachyOS** — Download `klipper-linux-x86_64.tar.gz`, extract it and run `bin/klipper-gui`. Install the [native dependencies](docs/linux-guide.md#github-actions-builds) first.
 
 ## Building
 

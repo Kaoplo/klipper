@@ -133,10 +133,9 @@ Use [distribution mode](redistribution.md) for a candidate release. The [collect
 
 ## Milestone 7 — GitHub Actions
 
-Four independent workflows run on every branch push, pull requests, `v*` tags and manual dispatch. Superseded runs of the same workflow and ref are cancelled. All have read-only repository access. Releases are manual.
+Three independent workflows run on every branch push, pull requests, `v*` tags and manual dispatch. Superseded runs of the same workflow and ref are cancelled. All have read-only repository access. Releases are manual.
 
-- [Build](../.github/workflows/build.yml) compiles and packages the native Arch Linux build with testing disabled.
-- [AppImage](../.github/workflows/appimage.yml) builds the Alpine and Ubuntu stages, verifies the distribution and uploads the complete versioned set for seven days.
+- [Build](../.github/workflows/build.yml) runs two jobs in parallel. The native job packages the Arch Linux build for 14 days. The AppImage job verifies the distribution and uploads separate binary and source artifacts for seven days.
 - [Tests](../.github/workflows/tests.yml) builds and runs the existing CTest suite, including private D-Bus shortcut tests.
 - [Lint](../.github/workflows/lint.yml) checks C++ formatting, runs clang-tidy and checks packaging scripts with ShellCheck.
 

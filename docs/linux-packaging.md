@@ -23,9 +23,9 @@ Flatpak is a good fit for the current recorder, especially for users who prefer 
 
 ## What ships today
 
-The [Arch CI workflow](../.github/workflows/build.yml) builds against rolling system packages and uploads a development tarball. The [CMake install rules](../CMakeLists.txt) already put `klipper-gui`, `obs-ffmpeg-mux` and `obs-nvenc-test` together in `bin/` and install a desktop entry and icon. The archive adds artwork, a README and a build package inventory. It still needs compatible host libraries, OBS modules and data.
+The native Arch job in the [Build workflow](../.github/workflows/build.yml) builds against rolling system packages and uploads a development tarball. The [CMake install rules](../CMakeLists.txt) already put `klipper-gui`, `obs-ffmpeg-mux` and `obs-nvenc-test` together in `bin/` and install a desktop entry and icon. The archive adds artwork, a README and a build package inventory. It still needs compatible host libraries, OBS modules and data.
 
-The [AppImage workflow](../.github/workflows/appimage.yml) builds in Docker and uploads a self-contained recording engine together with its [source bundle and inventory](redistribution.md). The [Tests workflow](../.github/workflows/tests.yml) runs the existing regression suite independently of both builds.
+The parallel AppImage job builds in Docker and uploads the executable and inventory separately from the [source bundle](redistribution.md). The [Tests workflow](../.github/workflows/tests.yml) runs the existing regression suite independently of both builds.
 
 ## Shared runtime
 
@@ -131,7 +131,7 @@ For a future Flatpak workflow, the [Flatpak builder action](https://github.com/f
 
 ## GitHub Actions and releases
 
-See [workflow triggers and responsibilities](appimage-plan.md#milestone-7--github-actions). The native archive and the AppImage bundle are independent downloads. Use the [distribution recipe](redistribution.md) for a local rebuild. The AppImage job uploads all five files from one verified build in a single artifact. Download and retain that set before the seven-day expiry if it is a candidate for publication.
+See [workflow triggers and responsibilities](appimage-plan.md#milestone-7--github-actions). The native archive and the AppImage bundle are independent downloads. Use the [distribution recipe](redistribution.md) for a local rebuild. The AppImage job uploads [two artifacts](linux-guide.md#github-actions-builds) from one verified build. Download and retain both before the seven-day expiry if it is a candidate for publication.
 
 GitHub Releases remain manual. Verify the tag, application version and checkout revision, review component licenses and the checks below, and publish the matching image, source archive, inventory and checksums together. Keep the sources available for as long as the downloads are offered. The native Arch package inventory identifies the helper versions. Collect their actual corresponding sources and packaging changes before treating that archive as release-ready.
 
