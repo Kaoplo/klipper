@@ -4,6 +4,26 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../.." && pwd)
+# Distribution needs Ubuntu package ownership and the source-built runtime.
+# Enter the builder before touching the native AppDir or its build lock.
+if [[ ${1:-} == --distribution && ! -x /opt/klipper-runtime/runtime-x86_64 ]]; then
+    command -v docker >/dev/null || {
+        echo "Distribution builds require Docker with BuildKit. See docs/redistribution.md." >&2
+        exit 1
+    }
+    output="$repo/build/ubuntu"
+    mkdir -p "$output"
+    echo "Building the AppImage and corresponding source in the Ubuntu Docker builder..."
+    image=$(docker build --quiet "$here")
+    docker run --rm --user "$(id -u):$(id -g)" --tmpfs /tmp:exec \
+        -e JOBS -e KLIPPER_BUILD_NUMBER \
+        -v "$repo:/work:ro" -v "$output:/work/build" \
+        "$image" packaging/appimage/build.sh --distribution
+    echo "Verified distribution on host: $output/appimage/dist/distribution"
+    printf 'Source archive: %s\n' "$output"/appimage/dist/distribution/*-corresponding-source.tar.xz
+    exit 0
+fi
+
 common="$repo/packaging/common"
 tools="$repo/build/appimage/tools"
 target="$repo/build/Klipper.AppDir"
@@ -67,6 +87,7 @@ if $distribution; then
     "${collect[@]}" finish "$temp/source" "$temp/release"
     "$here/verify-distribution.sh" "$temp/release"
     dest="$repo/build/appimage/dist/distribution"
+    mkdir -p "$(dirname "$dest")"
     if [[ -e $dest ]]; then
         [[ -f $dest/SHA256SUMS && ! -L $dest ]] || exit 1
         mv "$dest" "$temp/old-release"
