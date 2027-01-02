@@ -31,7 +31,7 @@ jobs:
       - name: Install build dependencies
         run: |
           pacman -Syu --noconfirm --needed \
-            git cmake ninja pkgconf dbus qt6-base glib2 simde obs-studio
+            git cmake ninja pkgconf dbus qt6-base glib2 simde obs-studio python curl libarchive
 
       - name: Check out source
         uses: actions/checkout@v7
@@ -63,6 +63,24 @@ jobs:
           cp -R assets README.md LICENSE LICENSES THIRD_PARTY_NOTICES.md build/artifact/klipper-linux-x86_64/
           pacman -Q > build/artifact/klipper-linux-x86_64/build-packages.txt
           tar -czf build/klipper-linux-x86_64.tar.gz -C build/artifact klipper-linux-x86_64
+
+      - name: Verify native helpers and collect corresponding source
+        run: |
+          version=$(pacman -Q obs-studio | cut -d' ' -f2)
+          package="/var/cache/pacman/pkg/obs-studio-$version-x86_64.pkg.tar.zst"
+          if [[ ! -s $package ]]; then
+            pacman -Sw --noconfirm "obs-studio=$version"
+          fi
+          python3 packaging/native/collect.py "$package" build/artifact/klipper-linux-x86_64 \
+            build/klipper-linux-x86_64-corresponding-source.tar.gz
+
+      - name: Upload native corresponding source
+        uses: actions/upload-artifact@v7
+        with:
+          path: build/klipper-linux-x86_64-corresponding-source.tar.gz
+          archive: false
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Upload application
         uses: actions/upload-artifact@v7

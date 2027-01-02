@@ -146,7 +146,12 @@ def runtime_inputs(dest, notices, lines):
         copy(archive, dest / name)
         with tarfile.open(archive) as tar:
             for member in tar:
-                if member.name.partition("/")[2] in {"LICENSE", "COPYRIGHT", "LGPL2.txt"}:
+                relative = member.name.partition("/")[2]
+                if name == "runtime.tar.gz" and relative == "src/runtime/runtime.c":
+                    header, end, _ = tar.extractfile(member).read().partition(b"*/")
+                    require(end and b"Permission is hereby granted" in header, "Review runtime notice")
+                    (notices / "type2-runtime-copyright.txt").write_bytes(header + end + b"\n")
+                if relative in {"LICENSE", "COPYRIGHT", "LGPL2.txt"}:
                     text = tar.extractfile(member).read()
                     require(text, f"Empty notice: {member.name}")
                     (notices / (name.split(".tar")[0] + "-" + Path(member.name).name)).write_bytes(text)
@@ -167,6 +172,9 @@ def private_inputs(dest, notices, lines):
         copy(path, dest / filename)
         lines.append(f"{name}  {licenses[name]}  {filename}  {sha}  {url}")
     for path in ["obs/COPYING", "obs/AUTHORS", "obs/deps/blake2/LICENSE.blake2",
+                 "obs/deps/libcaption/LICENSE.txt", "obs/libobs/graphics/libnsgif/LICENSE.libnsgif",
+                 "obs/libobs/graphics/half.h", "obs/libobs/util/utf8.h",
+                 "obs/deps/glad/include/EGL/eglplatform.h",
                  "obs/deps/glad/include/KHR/khrplatform.h", "x264/COPYING", "ffmpeg/LICENSE.md",
                  "ffmpeg/COPYING.GPLv2", "ffmpeg/COPYING.LGPLv2.1",
                  "nv-codec-headers/include/ffnvcodec/nvEncodeAPI.h", "uthash/src/uthash.h"]:
@@ -176,11 +184,16 @@ def private_inputs(dest, notices, lines):
 
 def snapshot(dest):
     roots = ["src", "tests", "assets", "cmake", "packaging", "LICENSES", "docs",
-             "CMakeLists.txt", "LICENSE", "README.md", "ROADMAP.md", "THIRD_PARTY_NOTICES.md"]
+             "CMakeLists.txt", "LICENSE", "README.md", "ROADMAP.md", "THIRD_PARTY_NOTICES.md",
+             ".clang-format", ".clang-tidy", ".github/README.md", ".github/workflows/README.md",
+             ".github/workflows/build.yml", ".github/workflows/lint.yml", ".github/workflows/tests.yml"]
     # Include new packaging files during development, excluding build trees and ignored files.
     files = output("git", "-C", REPO, "ls-files", "-z", "--cached", "--others",
                    "--exclude-standard", "--", *roots)
-    for name in files.rstrip("\0").split("\0"):
+    names = files.rstrip("\0").split("\0")
+    for required in ("assets/klipper.svg", "assets/README.md"):
+        require(required in names, f"Missing artwork source or license: {required}")
+    for name in names:
         path = REPO / name
         require(not path.is_symlink(), f"Review source symlink: {path}")
         copy(path, dest / name)
