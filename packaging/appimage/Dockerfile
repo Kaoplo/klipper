@@ -11,28 +11,39 @@ COPY runtime/runtime.tsv ./
 COPY runtime/sources/ /out/sources/
 RUN <<'EOF'
 set -eu
+verify() {
+    echo "$sha  $1" | sha256sum -c - || {
+        echo "Expected SHA-256 $sha for $name, got:" >&2
+        sha256sum "$1" >&2
+        return 1
+    }
+}
+
 fetch() {
     echo "Downloading $name from $1"
     curl -fsSL --proto '=https' --connect-timeout 15 --max-time 90 \
-        --retry 3 --retry-all-errors --retry-max-time 120 "$1" -o "$archive"
+        --retry 3 --retry-all-errors --retry-max-time 120 "$1" -o "$archive.part" || return 1
+    verify "$archive.part"
 }
 
-while read -r name url sha license; do
+while read -r name url sha _; do
     archive="/out/sources/$name"
     if [ -f "$archive" ]; then
         echo "Using local $name"
-    elif ! fetch "$url"; then
-        case "$name" in
-            musl-1.2.5.tar.gz) fetch "https://sources.buildroot.net/musl/$name" ;;
-            zlib-1.3.1.tar.gz) fetch "https://distfiles.alpinelinux.org/distfiles/v3.21/$name" ;;
-            *) echo "Download failed for $name" >&2; exit 1 ;;
-        esac
+        verify "$archive"
+        continue
     fi
-    echo "$sha  $archive" | sha256sum -c - || {
-        echo "Expected SHA-256 $sha for $name, got:" >&2
-        sha256sum "$archive" >&2
-        exit 1
-    }
+
+    if ! fetch "$url"; then
+        case "$name" in
+            musl-1.2.5.tar.gz) mirror="https://sources.buildroot.net/musl/$name" ;;
+            zlib-1.3.1.tar.gz) mirror="https://distfiles.alpinelinux.org/distfiles/v3.21/$name" ;;
+            *) echo "No verified download for $name" >&2; exit 1 ;;
+        esac
+        echo "Primary download failed verification or transfer. Trying mirror for $name." >&2
+        fetch "$mirror" || exit 1
+    fi
+    mv "$archive.part" "$archive"
 done < runtime.tsv
 EOF
 
