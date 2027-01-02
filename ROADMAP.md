@@ -6,7 +6,7 @@ Klipper 1.0 focuses on making recording and replay settings easier to control, e
 
 ### Priority 1 — Address the codebase analysis findings
 
-Implemented the improvement plan from the [codebase analysis](docs/analysis.md). See the [regression tests and desktop checks](docs/linux-guide.md#checks) for verification.
+Implemented the improvement plan from the [codebase analysis](docs/archive/analysis.md). See the [regression tests and desktop checks](docs/development.md#checks) for verification.
 
 - [x] Preserve microphone and encoder choices when saving settings.
 - [x] Release resources after failed startup so users can retry safely.
@@ -66,15 +66,17 @@ The proposed sequence starts with a Linux x86-64 AppImage to test native gaming 
 
 ### Phase 1 — Portable native release
 
-See the [AppImage implementation plan](docs/appimage-plan.md) and [Linux packaging guide](docs/linux-packaging.md).
+See the [AppImage packaging guide](docs/appimage.md) and [distribution guide](docs/distribution.md).
 
 - [x] License Klipper under [`GPL-3.0-or-later`](README.md#license).
-- [ ] Review contributor and asset rights and confirm license compatibility for the bundled dependencies.
+- [x] Review [contributor and artwork ownership](docs/redistribution.md#ownership-and-artwork) and the license terms of the current bundled dependencies.
+- [x] Include Kaoplo's [editable Inkscape icon](assets/klipper.svg) in both corresponding-source archives.
+- [ ] Recheck actual release inputs against the [license review](docs/redistribution.md#license-review), including the Arch OBS package label and the license grants for the linked code.
 - [x] Include OBS credits, [third-party notices](THIRD_PARTY_NOTICES.md) and license texts in the repository and native CI archive.
 - [x] Show offline credits, notices and license texts in About.
 - [x] Generate and verify an [AppImage distribution bundle](docs/redistribution.md) with corresponding sources, package notices and checksums.
 - [x] Compile the AppImage runtime and its static libraries from pinned sources in Alpine. Verify the embedded runtime and retain the linker map and build inputs.
-- [ ] **Deferred** — Collect matching OBS sources and Arch package patches for both helpers in the native build job.
+- [x] Collect [matching OBS sources, submodules, build records and Arch packaging changes](packaging/native/collect.py) for both native helpers and upload them with Klipper source.
 - [x] Pin OBS, FFmpeg, x264 and required headers. Build the six OBS modules without the Studio frontend, verify private linkage and test H.264/AAC muxing and video-only remuxing.
 - [x] Separate native and portable runtime discovery. Test relocatable OBS paths, bundled helpers and FFmpeg selection.
 - [x] Embed the icon fallback and support installing and updating AppImage launchers. Test moves, replacements and custom entries against a simulated portal.
@@ -82,15 +84,15 @@ See the [AppImage implementation plan](docs/appimage-plan.md) and [Linux packagi
 - [x] Stage libobs, its OpenGL backend, the six selected Linux modules, effects, translations, both helpers, the FFmpeg command, Qt plugins and required shared libraries.
 - [x] Generate a versioned Type 2 AppImage and SHA-256 checksum. Test mounted startup, extraction, recording and replay.
 - [ ] Verify compatibility on the oldest supported Linux desktop. Use a stable launcher path and verify desktop integration and global shortcuts after restart.
-- [x] Add [Build, Tests and Lint workflows](docs/appimage-plan.md#milestone-7--github-actions) for all branches, pull requests, version tags and manual runs. Cache private dependencies and preserve build metadata.
+- [x] Add [Build, Tests and Lint workflows](docs/distribution.md#github-actions-builds) for all branches, pull requests, version tags and manual runs. Cache private dependencies and preserve build metadata.
 - [x] Document [AppImage installation, updates, removal and troubleshooting](docs/linux-guide.md#installing-an-appimage).
-- [ ] Verify all three hosted workflows, a cache hit on a subsequent build and the native, AppImage and corresponding-source downloads.
-- [ ] **Deferred** — Run the [manual desktop checks](docs/linux-packaging.md#release-checks) on clean systems without OBS. Cover KDE and GNOME Wayland, X11, software and hardware encoding, simultaneous recording and replay, multitrack audio, video-only output and custom folders.
+- [ ] Verify all three hosted workflows, a cache hit on a subsequent build and both binary and source downloads for each build.
+- [ ] **Deferred** — Run the [manual desktop checks](docs/distribution.md#release-checks) on clean systems without OBS. Cover KDE and GNOME Wayland, X11, software and hardware encoding, simultaneous recording and replay, multitrack audio, video-only output and custom folders.
 - [ ] Publish tested packages, checksums, dependency inventories, notices and corresponding source to GitHub Releases manually after release review.
 
 ### Phase 2 — Desktop and gaming features
 
-Use the [Flatpak compatibility assessment](docs/flatpak-compatibility.md) to distinguish desktop constraints from packaging issues.
+Use the [Flatpak compatibility assessment](docs/archive/flatpak-compatibility.md) to distinguish desktop constraints from packaging issues.
 
 - [ ] Implement and test background startup, automatic replay and recovery when screen sharing needs approval. Show whether replay is actually running.
 - [ ] Prototype a click-through Wayland indicator and interactive menu, provide a fallback without layer-shell and implement an X11 overlay.

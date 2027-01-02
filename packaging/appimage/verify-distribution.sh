@@ -37,7 +37,8 @@ diff -r "$prefix/licenses" "$root"
 cmp "$root/DEPENDENCIES.txt" "$inventory"
 for file in "$prefix"/{BUILD.md,obs-options.txt,build-packages.txt,klipper/CMakeLists.txt,runtime/runtime.tar.gz} \
             "$prefix"/klipper/build/private/downloads/{obs.tar.gz,x264.tar.gz,ffmpeg-*.tar.xz,obs-plugins.cmake} \
-            "$root"/{LICENSE,THIRD_PARTY_NOTICES.md,components/obs-COPYING,components/runtime-LICENSE}; do
+            "$root"/{LICENSE,THIRD_PARTY_NOTICES.md,components/obs-COPYING,components/runtime-LICENSE} \
+            "$root"/components/{obs-deps-libcaption-LICENSE.txt,obs-libobs-graphics-libnsgif-LICENSE.libnsgif,type2-runtime-copyright.txt}; do
     [[ -s $file ]] || { echo "Missing distribution input: $file" >&2; exit 1; }
 done
 awk '/^Ubuntu binary,/{packages=1; next} /^$/{packages=0} packages {print $3}' "$inventory" |

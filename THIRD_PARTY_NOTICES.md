@@ -2,6 +2,8 @@
 
 Klipper is licensed under [GPL-3.0-or-later](LICENSE). The following projects retain their own copyrights and licenses. These notices cover Klipper's Linux recording engine, the two OBS helpers shipped with the native build and the principal libraries it uses.
 
+The [Klipper icons](assets/README.md) are original artwork by Kaoplo, licensed under GPL-3.0-or-later.
+
 ## OBS Studio
 
 Klipper uses **libobs**, the recording engine developed by the [OBS Project](https://obsproject.com/) and its contributors. We thank the OBS developers for the screen capture, audio, encoding, recording and replay technology that powers Klipper. Klipper is an independent project with no affiliation with or endorsement by the OBS Project.
@@ -10,7 +12,7 @@ Klipper uses **libobs**, the recording engine developed by the [OBS Project](htt
 
 ### Helpers included in the Linux build
 
-The native build copies these executables from the build system's OBS installation. The experimental portable build compiles both from the pinned OBS sources.
+The native build copies these executables from the build system's OBS installation. The portable build compiles both from the pinned OBS sources.
 
 | Executable | Purpose | Upstream source |
 | --- | --- | --- |
@@ -26,6 +28,10 @@ The following notice applies to the [muxer source](https://github.com/obsproject
 ```text
 Copyright (c) 2023 Lain Bailey <lain@obsproject.com>
 Copyright (c) 2020 Hans Petter Selasky <hps@selasky.org>
+Copyright (c) 1986 Gary S. Brown
+Copyright (c) 2015 John R. Bradley <jrb@turrettech.com>
+Copyright (c) 2023 Dennis Sädtler <dennis@obsproject.com>
+Copyright (c) 2024 Dennis Sädtler <dennis@obsproject.com>
 
 Permission to use, copy, modify, and distribute this software for any
 purpose with or without fee is hereby granted, provided that the above
@@ -39,6 +45,10 @@ WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
 ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ```
+
+The portable build also includes code from NetSurf's libnsgif and Twitch's libcaption, MIT-licensed portions of the half-precision math header from Microsoft, and Alexey Vatchenko's UTF-8 utilities. See the original notices in the AppImage's component files. The Khronos platform headers include their own permission notices and Apache-2.0 terms.
+
+This software is based in part on the work of the Independent JPEG Group. Klipper uses the bundled JPEG library through Qt. The private FFmpeg recipe makes no changes to the IJG-derived source files.
 
 ## Other system dependencies
 
@@ -103,14 +113,17 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ## Private recording dependencies
 
-The [portable build](docs/appimage-plan.md#milestone-3--private-dependencies) uses [x264](https://github.com/mirror/x264/blob/c24e06c2e184345ceb33eb20a15d1024d9fd3497/x264.h) from the x264 project and contributors, under GPL-2.0-or-later. Its FFmpeg build enables GPL components including x264. See the [FFmpeg license overview](https://ffmpeg.org/legal.html) and the license files in the exact source archives.
+The [portable build](docs/appimage.md#private-dependencies) uses [x264](https://github.com/mirror/x264/blob/c24e06c2e184345ceb33eb20a15d1024d9fd3497/x264.h) from the x264 project and contributors, under GPL-2.0-or-later. Its FFmpeg build enables GPL components including x264. See the [FFmpeg license overview](https://ffmpeg.org/legal.html) and the license files in the exact source archives.
 
-The build also uses NVIDIA's [NVENC headers](https://github.com/FFmpeg/nv-codec-headers/blob/n13.0.19.0/include/ffnvcodec/nvEncodeAPI.h) and Troy D. Hanson's [uthash](https://github.com/troydhanson/uthash/blob/v2.3.0/src/uthash.h). The respective headers contain their copyright and permission notices.
+The portable build uses [nv-codec-headers n13.0.19.0](https://github.com/FFmpeg/nv-codec-headers/blob/n13.0.19.0/include/ffnvcodec/nvEncodeAPI.h) (Copyright © 2010–2024 NVIDIA Corporation) under the MIT terms above and Troy D. Hanson's [uthash](https://github.com/troydhanson/uthash/blob/v2.3.0/src/uthash.h). The respective headers contain their copyright and permission notices.
 
-The AppImage includes Qt plugins and shared libraries collected by [linuxdeploy](https://github.com/linuxdeploy/linuxdeploy) and the [Type 2 runtime](https://github.com/AppImage/type2-runtime). Distribution builds include package copyrights, component licenses and a dependency inventory under `usr/share/licenses/klipper`. Open **About → Third-party notices** to read them offline. See the [redistribution guide](docs/redistribution.md) for the matching source archive and runtime provenance limitations.
+The AppImage includes Qt plugins and shared libraries collected by [linuxdeploy](https://github.com/linuxdeploy/linuxdeploy) and the [Type 2 runtime](https://github.com/AppImage/type2-runtime). Distribution builds include package copyrights, component licenses and a dependency inventory under `usr/share/licenses/klipper`. Open **About → Third-party notices** to read them offline. See the [redistribution guide](docs/redistribution.md) for source archives, library replacement and runtime relinking instructions.
 
 ## Build versions and sources
 
-The repository contains the application source. Build instructions are in the [Linux guide](docs/linux-guide.md). **About** identifies the Klipper revision. Each GitHub Actions archive includes `build-packages.txt`, which records the Arch Linux package versions used for that build. The OBS links above refer to the reviewed 33.0.3 source tree. The rolling CI environment may use a different release.
+**About** identifies the Klipper revision. Keep binary and source downloads from the same Build run and attempt. The [distribution guide](docs/distribution.md) describes the downloads.
 
-For the helpers, look up the recorded `obs-studio` package version in the [Arch packaging history](https://gitlab.archlinux.org/archlinux/packaging/packages/obs-studio/-/commits/main). The corresponding package recipe identifies upstream inputs, build options and distribution patches. These references identify upstream projects and build inputs. The inventory alone does not provide the complete corresponding source for a binary distribution.
+- The native archive includes `build-packages.txt`. Its separate `klipper-linux-x86_64-corresponding-source.tar.gz` includes the Klipper checkout, OBS sources and submodules, exact [Arch packaging recipe](https://gitlab.archlinux.org/archlinux/packaging/packages/obs-studio), local patches, OBS build metadata and header inputs. See BUILD.md and PROVENANCE.txt in that archive.
+- The AppImage has its own versioned source archive. Its private OBS version can differ from the rolling Arch package. The Type 2 runtime links musl, mimalloc, zlib, zstd, squashfuse and the LGPL-2.1 FUSE library. The included sources and build scripts allow recompilation and relinking with modified libraries.
+
+See the [redistribution review](docs/redistribution.md#license-review) for the licensing choices and remaining release checks.

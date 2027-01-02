@@ -1,6 +1,8 @@
 # Flatpak compatibility with planned Klipper features
 
-**Design assessment** · These risks come from the [roadmap](../ROADMAP.md), Klipper's current implementation and upstream interfaces. They are estimates pending desktop and hardware tests. See [Linux packaging](linux-packaging.md) for the proposed build and release process.
+> **Archived.** This document records earlier research and design decisions. Use the [current guides](../README.md) for commands, support status and release checks.
+
+**Design assessment** · These risks come from the [roadmap](../../ROADMAP.md), Klipper's current implementation and upstream interfaces. They are estimates pending desktop and hardware tests. See [Linux packaging](linux-packaging.md) for the proposed build and release process.
 
 The most important question is **where each feature runs**. A recording indicator can be a desktop window. A menu that controls a fullscreen game needs reliable focus handling. A graphics layer rendered by the game must be available inside the game's environment. Packaging Klipper as an AppImage simplifies native integration, but it does not change the compositor's capabilities or grant access to a sandboxed game.
 
@@ -35,11 +37,11 @@ On X11, test a transparent Qt window with the window manager's [stacking rules](
 
 ### Interactive fullscreen menu
 
-Use the [GlobalShortcuts portal](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.GlobalShortcuts.html) to open the menu. Klipper already [registers actions](../src/frontend/shortcuts/global_shortcuts.cpp) this way. Preserve its visible registration errors and focused-window fallback. A local shortcut cannot open a hidden menu while another application has focus.
+Use the [GlobalShortcuts portal](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.GlobalShortcuts.html) to open the menu. Klipper already [registers actions](../../src/frontend/shortcuts/global_shortcuts.cpp) this way. Preserve its visible registration errors and focused-window fallback. A local shortcut cannot open a hidden menu while another application has focus.
 
 Test opening and dismissing the menu while a game has grabbed the pointer. Verify keyboard navigation, mouse input, focus return, mixed display scales, fullscreen and borderless modes, and Gamescope. Keep the passive indicator separate from the focus-taking menu. Show a short confirmation after a clip is actually saved.
 
-The planned audio, bitrate, frame-rate and replay-length controls have a separate engine constraint. [EngineWorker](../src/frontend/engine_worker.cpp) currently rejects settings changes while outputs are busy. Identify which controls can change live, and clearly mark changes that require stopping or restarting an output. Opening the menu should never silently discard the replay buffer.
+The planned audio, bitrate, frame-rate and replay-length controls have a separate engine constraint. [EngineWorker](../../src/frontend/engine_worker.cpp) currently rejects settings changes while outputs are busy. Identify which controls can change live, and clearly mark changes that require stopping or restarting an output. Opening the menu should never silently discard the replay buffer.
 
 [GPU Screen Recorder](https://flathub.org/en/apps/com.dec05eba.gpu_screen_recorder) demonstrates a fullscreen UI distributed through Flatpak. Its [manifest](https://github.com/flathub/com.dec05eba.gpu_screen_recorder/blob/master/com.dec05eba.gpu_screen_recorder.yml) includes input devices, host files, PipeWire, X11, Wayland and several desktop D-Bus services. Its listing describes host files that can survive removal. Those permissions cover the whole application. Evaluate each Klipper feature individually before broadening access.
 
@@ -67,7 +69,7 @@ Prototype one native game and one Flatpak Steam game before choosing a distribut
 A native build can offer a user-level XDG autostart entry. A Flatpak should use [RequestBackground](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.Background.html) and handle the separate results for background operation and login startup. Neither grants screen capture.
 
 1. At desktop login, load the user's startup and screen-selection preferences. Allow portal and audio services time to become available.
-2. If the user opted into automatic replay, try to restore the previous selection. Preserve the existing [single-use token handling](../src/frontend/engine_worker.cpp) and keep tokens out of diagnostics.
+2. If the user opted into automatic replay, try to restore the previous selection. Preserve the existing [single-use token handling](../../src/frontend/engine_worker.cpp) and keep tokens out of diagnostics.
 3. Wait for a live capture source, verify the output directory and start the buffer. Show the running indicator only when startup succeeds.
 4. If permission is denied, a display disappears or the token expires, show the inactive state and offer screen selection or retry. A background process alone gives no assurance that the last 30 seconds are available.
 
@@ -75,7 +77,7 @@ Test login after reboot, monitor changes, denied background access, revoked scre
 
 ## Per-application audio
 
-Klipper's [PulseAudio sources](../src/recording_engine/capture/audio_capture_source.cpp) select devices. The [mixer mapping](../src/recording_engine/audio/audio_routing.h) assumes a desktop source and a microphone. A microphone, game and Discord on independent tracks require a way to select application streams and a more general mapping from sources to OBS mixers. Retain the current device-based presets.
+Klipper's [PulseAudio sources](../../src/recording_engine/capture/audio_capture_source.cpp) select devices. The [mixer mapping](../../src/recording_engine/audio/audio_routing.h) assumes a desktop source and a microphone. A microphone, game and Discord on independent tracks require a way to select application streams and a more general mapping from sources to OBS mixers. Retain the current device-based presets.
 
 The PipeWire connection authorized by the ScreenCast portal provides selected screen streams. Discovering application audio may require a separate connection to the audio graph. Evaluate [OBS PipeWire Audio Capture](https://github.com/dimtpap/obs-pipewire-audio-capture) and check its license and compatibility with the pinned OBS build. If adopted, package the module and its data for Klipper and update the module allowlist. Installing a plugin for the OBS Studio Flatpak does not install it for Klipper.
 
@@ -91,11 +93,11 @@ Flatpak adds runtime discovery and communication work. The OpenXR configuration 
 
 ## Clip management and storage
 
-[Output settings](../src/frontend/settings/output_settings.cpp) accept typed paths and directory selections. The default `Videos/Klipper` and `Replays` subdirectory fit the Flatpak Videos permission. Typing an absolute path such as `/mnt/games/Recordings` does not grant access to it.
+[Output settings](../../src/frontend/settings/output_settings.cpp) accept typed paths and directory selections. The default `Videos/Klipper` and `Replays` subdirectory fit the Flatpak Videos permission. Typing an absolute path such as `/mnt/games/Recordings` does not grant access to it.
 
 Use the [FileChooser portal](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.FileChooser.html) and [Documents portal](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.Documents.html) for additional folders. Persist the returned location and verify read, write and replacement operations after restart. Offer reselection when a grant is withdrawn or a drive is disconnected.
 
-Test library indexing, thumbnails, playback, rename and deletion on a secondary SSD, removable disk and network mount. [Video-only output](../src/recording_engine/output/video_only.cpp) already creates a temporary directory beside the recording and replaces the file. Exercise that path alongside trimming, compression for upload limits and WebM export. Verify that the packaged codecs support each format, that temporary space is available and that a failed export preserves the original.
+Test library indexing, thumbnails, playback, rename and deletion on a secondary SSD, removable disk and network mount. [Video-only output](../../src/recording_engine/output/video_only.cpp) already creates a temporary directory beside the recording and replaces the file. Exercise that path alongside trimming, compression for upload limits and WebM export. Verify that the packaged codecs support each format, that temporary space is available and that a failed export preserves the original.
 
 ## GPU support and diagnostics
 
@@ -105,6 +107,6 @@ Extend the existing About and build information with package format, runtime bra
 
 ## Shared controls
 
-Keep [RecordingEngine](../src/recording_engine/recording_engine.cpp) and its worker in charge of one capture session. Start with an in-process interface for the Qt window and desktop overlay. Expose commands to start and stop recording or replay, save a clip and control the microphone. Publish confirmed state, pending operations, errors and clip-save results to all views.
+Keep [RecordingEngine](../../src/recording_engine/recording_engine.cpp) and its worker in charge of one capture session. Start with an in-process interface for the Qt window and desktop overlay. Expose commands to start and stop recording or replay, save a clip and control the microphone. Publish confirmed state, pending operations, errors and clip-save results to all views.
 
 If a game or VR component needs a separate process, add a small, versioned local D-Bus or Unix socket interface. Restrict access to intended clients, expose only the required commands and test reconnects and permission denial across sandbox boundaries. Keep encoding and OBS dependencies in the recorder. A companion disconnect should leave an active recording intact.

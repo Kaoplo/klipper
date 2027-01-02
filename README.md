@@ -6,27 +6,33 @@ The goal is a “set it and forget it” experience. Start the replay buffer onc
 
 ## Features
 
-- **Linux native:** Built primarily for Linux
-- **Instant replay:** Save the last few moments as a clip without stopping the replay buffer.
-- **Screen recording:** Record a full session while keeping instant replay active.
-- **Flexible audio:** Choose desktop and microphone devices and record their audio as a mix, on separate tracks, or both.
-- **Global shortcuts:** Start or stop recording, save a clip, and toggle the replay buffer on supported Linux desktops.
+- **Instant replay** — Save the last few moments as a clip without stopping the replay buffer.
+- **Screen recording** — Record a full session while keeping instant replay active.
+- **Flexible audio** — Choose desktop and microphone devices and record their audio as a mix, on separate tracks, or both.
+- **Global shortcuts** — Start or stop recording, save a clip, and toggle the replay buffer on supported Linux desktops.
+
 See the [roadmap](ROADMAP.md) for what works today and what’s planned.
 
 ## Downloading
 
-Check [Releases](https://github.com/Kaoplo/klipper/releases) for the latest download for your system. If there’s no suitable release yet, you can try a development build or [build Klipper from source](docs/linux-guide.md).
+Check [Releases](https://github.com/Kaoplo/klipper/releases) for the latest download for your system. If there’s no suitable release yet, you can try a development build or [build Klipper from source](docs/development.md).
 
 ## Testing the latest unstable build
 
-Open the latest successful [Build](.github/workflows/build.yml) run on `main` and choose an artifact for your system.
+In **Actions → Build**, open the latest successful run on `main`. Choose an artifact for your system.
 
 - **Linux x86-64 AppImage** — Download the `klipper-appimage-x86_64-…` artifact, extract the ZIP and follow the [installation guide](docs/linux-guide.md#installing-an-appimage). OBS is bundled.
-- **Native Arch Linux or CachyOS** — Download `klipper-linux-x86_64.tar.gz`, extract it and run `bin/klipper-gui`. Install the [native dependencies](docs/linux-guide.md#github-actions-builds) first.
+- **Native Arch Linux or CachyOS** — Download `klipper-linux-x86_64.tar.gz`, extract it and run `bin/klipper-gui`. Install the [native dependencies](docs/distribution.md#native-arch-linux) first.
 
-## Building
+## Documentation
 
-For setup and troubleshooting, see the [Linux guide](docs/linux-guide.md). You can also [build an experimental x86-64 AppImage](docs/appimage-plan.md#milestone-5--appimage) with OBS, Qt and FFmpeg included.
+- [Install Klipper, configure shortcuts and troubleshoot recording](docs/linux-guide.md)
+- [Build from source and run the tests](docs/development.md)
+- [Explore the application components](src/README.md)
+- [Package an AppImage](docs/appimage.md)
+- [Verify downloads and prepare a release](docs/distribution.md)
+
+See the [documentation index](docs/README.md) for source and license reviews and archived plans.
 
 ## Providing feedback
 

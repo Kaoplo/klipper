@@ -1,12 +1,14 @@
 # Packaging Klipper for Linux
 
-For AppImage release candidates, follow the [redistribution and verification guide](redistribution.md).
+> **Archived.** This document records earlier research and design decisions. Use the [current guides](../README.md) for commands, support status and release checks.
+
+For AppImage release candidates, follow the [redistribution and verification guide](../redistribution.md).
 
 **Linux x86-64** · The [AppImage](appimage-plan.md#milestone-5--appimage) has been tested on CachyOS. Flatpak packaging is planned.
 
 The goal is to let someone download Klipper, record a screen and save a replay **without installing OBS Studio**. Start with an AppImage while the game and VR integrations are being designed. Use the same dependency versions and installation layout for a later Flatpak.
 
-The [AppImage plan](appimage-plan.md) tracks the eight implementation milestones. See the [packaging roadmap](../ROADMAP.md#packaging) for overall progress. See [Flatpak and planned features](flatpak-compatibility.md) for the risks behind this recommendation.
+The [AppImage plan](appimage-plan.md) tracks the eight implementation milestones. See the [packaging roadmap](../../ROADMAP.md#packaging) for overall progress. See [Flatpak and planned features](flatpak-compatibility.md) for the risks behind this recommendation.
 
 ## Choosing the first format
 
@@ -23,9 +25,9 @@ Flatpak is a good fit for the current recorder, especially for users who prefer 
 
 ## What ships today
 
-The native Arch job in the [Build workflow](../.github/workflows/build.yml) builds against rolling system packages and uploads a development tarball. The [CMake install rules](../CMakeLists.txt) already put `klipper-gui`, `obs-ffmpeg-mux` and `obs-nvenc-test` together in `bin/` and install a desktop entry and icon. The archive adds artwork, a README and a build package inventory. It still needs compatible host libraries, OBS modules and data.
+The native Arch job in the [Build workflow](../../.github/workflows/build.yml) builds against rolling system packages and uploads a development tarball. The [CMake install rules](../../CMakeLists.txt) already put `klipper-gui`, `obs-ffmpeg-mux` and `obs-nvenc-test` together in `bin/` and install a desktop entry and icon. The archive adds artwork, a README and a build package inventory. It still needs compatible host libraries, OBS modules and data.
 
-The parallel AppImage job builds in Docker and uploads the executable and inventory separately from the [source bundle](redistribution.md). The [Tests workflow](../.github/workflows/tests.yml) runs the existing regression suite independently of both builds.
+The parallel AppImage job builds in Docker and uploads the executable and inventory separately from the [source bundle](../redistribution.md). The [Tests workflow](../../.github/workflows/tests.yml) runs the existing regression suite independently of both builds.
 
 ## Shared runtime
 
@@ -33,11 +35,11 @@ The parallel AppImage job builds in Docker and uploads the executable and invent
 
 The [milestone 3 build](appimage-plan.md#milestone-3--private-dependencies) compiles [OBS 33.0.3](https://github.com/obsproject/obs-studio/tree/33.0.3), x264 and FFmpeg from pinned archives. Run `packaging/common/build-private.sh` to build and check the private installation. The native Arch build continues using system packages.
 
-[build-obs.sh](../packaging/common/build-obs.sh) disables the Studio frontend and limits the extracted source tree to six core modules before configuring CMake. Preserve this change in the corresponding source archive. Stage only the runtime files below. Exclude the development headers, test utilities and unused frontend API library.
+[build-obs.sh](../../packaging/common/build-obs.sh) disables the Studio frontend and limits the extracted source tree to six core modules before configuring CMake. Preserve this change in the corresponding source archive. Stage only the runtime files below. Exclude the development headers, test utilities and unused frontend API library.
 
 ### Files to stage
 
-The [runtime configuration](../src/recording_engine/core/runtime_paths.cpp) selects six Linux modules. The [module loader](../src/recording_engine/core/module_loader.cpp) opens each by filename and passes a matching data directory. Scanning the GUI's linked libraries alone will miss them.
+The [runtime configuration](../../src/recording_engine/core/runtime_paths.cpp) selects six Linux modules. The [module loader](../../src/recording_engine/core/module_loader.cpp) opens each by filename and passes a matching data directory. Scanning the GUI's linked libraries alone will miss them.
 
 | Component | Purpose and verification |
 | --- | --- |
@@ -50,7 +52,7 @@ The [runtime configuration](../src/recording_engine/core/runtime_paths.cpp) sele
 | `obs-nvenc.so` | NVIDIA encoding on supported systems. Its presence does not guarantee driver support. |
 | `share/obs/obs-modules/core/<module>/` | Matching module data and translations for each selected plugin. |
 | `obs-ffmpeg-mux`, `obs-nvenc-test` | Keep both executable beside `klipper-gui`. CMake currently requires both even on non-NVIDIA build hosts. |
-| `ffmpeg` | Separate command-line program. [EngineWorker](../src/frontend/engine_worker.cpp) checks for it and [video-only finalization](../src/recording_engine/output/video_only.cpp) uses it to remove the silent track. |
+| `ffmpeg` | Separate command-line program. [EngineWorker](../../src/frontend/engine_worker.cpp) checks for it and [video-only finalization](../../src/recording_engine/output/video_only.cpp) uses it to remove the silent track. |
 
 Supply Qt 6 Widgets and D-Bus with Wayland and XCB platform support, GLib/GIO, x264, the FFmpeg libraries, PipeWire and PulseAudio clients, and required graphics and display libraries. Inspect the dependencies of **every** helper, module, Qt plugin and library. For example, the reviewed FFmpeg module links to VA-API and PCI libraries in addition to FFmpeg. Resolve the actual dependencies of the chosen build.
 
@@ -79,9 +81,9 @@ share/
   licenses/klipper/
 ```
 
-1. Resolve the installation prefix from the running executable or explicit package configuration. Use the [portable paths](../src/recording_engine/core/runtime_paths.cpp) for packaged builds. Keep the system paths for native development. Report missing package files instead of quietly mixing in a host OBS installation.
+1. Resolve the installation prefix from the running executable or explicit package configuration. Use the [portable paths](../../src/recording_engine/core/runtime_paths.cpp) for packaged builds. Keep the system paths for native development. Report missing package files instead of quietly mixing in a host OBS installation.
 2. Keep the core effects in the [location libobs searches relative to its executable](https://github.com/obsproject/obs-studio/blob/33.0.3/libobs/obs-nix.c). Verify the graphics module, helper dependencies and FFmpeg command resolve from the intended locations when launched from any directory.
-3. Keep `hu.pawz.klipper` consistent across Qt, portal registration, launcher, icons and AppStream metadata. Confirm control of the reverse-DNS domain before publication. [MainWindow](../src/frontend/main_window.cpp) uses the embedded Qt icon when the theme has no matching icon.
+3. Keep `hu.pawz.klipper` consistent across Qt, portal registration, launcher, icons and AppStream metadata. Confirm control of the reverse-DNS domain before publication. [MainWindow](../../src/frontend/main_window.cpp) uses the embedded Qt icon when the theme has no matching icon.
 4. Verify native Wayland rendering before limiting X11 access. The reviewed libobs defaults to X11/EGL. Klipper selects Wayland when Qt and OBS expose the required interfaces. Check the [OBS platform and display API](https://github.com/obsproject/obs-studio/blob/33.0.3/libobs/obs-nix-platform.h) against Qt's active display before initializing video. Test with XWayland disabled. A successful PipeWire prompt alone does not establish that rendering works.
 
 ## AppImage build
@@ -89,9 +91,9 @@ share/
 Choose the oldest Linux baseline to support and build Klipper and its bundled libraries against it. A binary built on rolling Arch may require a newer glibc than an older LTS desktop provides. Follow the [AppImage compatibility guidance](https://docs.appimage.org/reference/best-practices.html).
 
 1. Install the shared tree under `Klipper.AppDir/usr`. Put `AppRun`, the desktop file and the matching icon at the AppDir root.
-2. Stage the dynamically loaded OBS files explicitly. Select Qt client plugins with [stage.sh](../packaging/appimage/stage.sh) and collect dependencies with [linuxdeploy](https://docs.appimage.org/packaging-guide/from-source/linuxdeploy-user-guide.html). Check library search paths for the helpers as well as the GUI.
+2. Stage the dynamically loaded OBS files explicitly. Select Qt client plugins with [stage.sh](../../packaging/appimage/stage.sh) and collect dependencies with [linuxdeploy](https://docs.appimage.org/packaging-guide/from-source/linuxdeploy-user-guide.html). Check library search paths for the helpers as well as the GUI.
 3. Have `AppRun` expose the packaged binaries and plugins to Klipper, including `ffmpeg`. Build the image with [appimagetool](https://github.com/AppImage/appimagetool). Test both the staged tree and the mounted image.
-4. The [desktop launcher](../src/frontend/shortcuts/desktop_launcher.cpp) uses the persistent [`APPIMAGE` path](https://docs.appimage.org/packaging-guide/environment-variables.html). The executable inside `APPDIR` disappears when unmounted. Check shortcuts after a restart and test **Update Desktop Entry** after moving the image.
+4. The [desktop launcher](../../src/frontend/shortcuts/desktop_launcher.cpp) uses the persistent [`APPIMAGE` path](https://docs.appimage.org/packaging-guide/environment-variables.html). The executable inside `APPDIR` disappears when unmounted. Check shortcuts after a restart and test **Update Desktop Entry** after moving the image.
 
 ## Flatpak build
 
@@ -131,9 +133,9 @@ For a future Flatpak workflow, the [Flatpak builder action](https://github.com/f
 
 ## GitHub Actions and releases
 
-See [workflow triggers and responsibilities](appimage-plan.md#milestone-7--github-actions). The native archive and the AppImage bundle are independent downloads. Use the [distribution recipe](redistribution.md) for a local rebuild. The AppImage job uploads [two artifacts](linux-guide.md#github-actions-builds) from one verified build. Download and retain both before the seven-day expiry if it is a candidate for publication.
+See [workflow triggers and responsibilities](appimage-plan.md#milestone-7--github-actions). The native archive and the AppImage bundle are independent downloads. Use the [distribution recipe](../redistribution.md) for a local rebuild. The AppImage job uploads [two artifacts](../distribution.md#github-actions-builds) from one verified build. Download and retain both before the seven-day expiry if it is a candidate for publication.
 
-GitHub Releases remain manual. Verify the tag, application version and checkout revision, review component licenses and the checks below, and publish the matching image, source archive, inventory and checksums together. Keep the sources available for as long as the downloads are offered. The native Arch package inventory identifies the helper versions. Collect their actual corresponding sources and packaging changes before treating that archive as release-ready.
+GitHub Releases remain manual. Verify the tag, application version and checkout revision, review component licenses and the checks below, and publish the matching image, source archive, inventory and checksums together. Keep the sources available for as long as the downloads are offered. The [native collector](../../packaging/native/collect.py) verifies both helper executables against the pacman package and collects the source trees and packaging changes. Retain the matching native source download if publishing the native build.
 
 ### Release checks
 
@@ -149,4 +151,4 @@ GitHub Releases remain manual. Verify the tag, application version and checkout 
 | GPU hardware | Test NVIDIA NVENC and AMD or Intel VA-API alongside software encoding. Verify detection and behavior when a driver or encoder is unavailable. |
 | Upgrade and removal | Replace the AppImage or update the Flatpak. Check settings, launcher, permissions and clip access. Verify removal leaves recordings intact and document any optional host integration to remove. |
 
-The existing [regression and desktop checks](linux-guide.md#checks) are the baseline. Offscreen tests use simulated devices. Reserve live capture, portal interactions and hardware checks for suitable graphical runners or documented manual release tests.
+The existing [regression and desktop checks](../development.md#checks) are the baseline. Offscreen tests use simulated devices. Reserve live capture, portal interactions and hardware checks for suitable graphical runners or documented manual release tests.
