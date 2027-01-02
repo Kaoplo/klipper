@@ -13,7 +13,7 @@ Open **Actions → Build** in the repository and select a successful run for the
 
 Choose both downloads from the same job, run and attempt. Native filenames repeat across builds. Save each run in a separate folder. **About → Copy build information** identifies the version, commit and build number.
 
-Build, [Tests](../.github/workflows/tests.yml) and [Lint](../.github/workflows/lint.yml) run independently on branch pushes, pull requests and manual dispatch. For `v*` tag pushes, Build calls Tests and Lint on the tagged commit and waits for them before preparing a draft. See the [workflow notes](../.github/workflows/README.md) for cache behavior.
+Build, [Tests](../.github/workflows/tests.yml) and [Lint](../.github/workflows/lint.yml) run independently on branch pushes, pull requests and manual dispatch. When an open PR covers a branch push, download artifacts from the [PR run](../.github/workflows/README.md#avoiding-duplicate-runs). For `v*` tag pushes, Build calls Tests and Lint on the tagged commit and waits for them before preparing a draft. See the [workflow notes](../.github/workflows/README.md) for cache behavior.
 
 ## AppImage
 

@@ -186,7 +186,8 @@ def snapshot(dest):
     roots = ["src", "tests", "assets", "cmake", "packaging", "LICENSES", "docs",
              "CMakeLists.txt", "LICENSE", "README.md", "ROADMAP.md", "THIRD_PARTY_NOTICES.md",
              ".clang-format", ".clang-tidy", ".github/README.md", ".github/workflows/README.md",
-             ".github/workflows/build.yml", ".github/workflows/lint.yml", ".github/workflows/tests.yml"]
+             ".github/workflows/check-pr.yml", ".github/workflows/build.yml",
+             ".github/workflows/lint.yml", ".github/workflows/tests.yml"]
     # Include new packaging files during development, excluding build trees and ignored files.
     files = output("git", "-C", REPO, "ls-files", "-z", "--cached", "--others",
                    "--exclude-standard", "--", *roots)
