@@ -88,7 +88,8 @@ See the [AppImage packaging guide](docs/appimage.md) and [distribution guide](do
 - [x] Document [AppImage installation, updates, removal and troubleshooting](docs/linux-guide.md#installing-an-appimage).
 - [ ] Verify all three hosted workflows, a cache hit on a subsequent build and both binary and source downloads for each build.
 - [ ] **Deferred** — Run the [manual desktop checks](docs/distribution.md#release-checks) on clean systems without OBS. Cover KDE and GNOME Wayland, X11, software and hardware encoding, simultaneous recording and replay, multitrack audio, video-only output and custom folders.
-- [ ] Publish tested packages, checksums, dependency inventories, notices and corresponding source to GitHub Releases manually after release review.
+- [x] Prepare [draft releases](docs/distribution.md#draft-releases) from matching version tags after both packages, Tests and Lint succeed.
+- [ ] Review the first hosted draft, verify the release assets and publish manually.
 
 ### Phase 2 — Desktop and gaming features
 

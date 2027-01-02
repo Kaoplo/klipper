@@ -18,7 +18,20 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # On tag pushes, wait for the same checks that run independently on PRs.
+  tests:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    uses: ./.github/workflows/tests.yml
+
+  lint:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    uses: ./.github/workflows/lint.yml
+
   linux:
+    outputs:
+      binary: ${{ steps.binary.outputs.artifact-id }}
+      source: ${{ steps.source.outputs.artifact-id }}
+      version: ${{ steps.configure.outputs.version }}
     name: Linux Release (Arch, x86_64)
     runs-on: ubuntu-24.04
     container: archlinux:base-devel
@@ -39,6 +52,7 @@ jobs:
           persist-credentials: false
 
       - name: Configure
+        id: configure
         run: |
           # Checkout's temporary Git configuration does not persist into this
           # container shell. Trust only this workspace for build-time Git calls.
@@ -47,6 +61,13 @@ jobs:
             -DBUILD_TESTING=OFF -DCMAKE_INSTALL_BINDIR=bin \
             -DKLIPPER_REQUIRE_GIT_METADATA=ON \
             -DKLIPPER_BUILD_NUMBER="${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
+
+          version=$(cat build/klipper-version.txt)
+          if [[ $GITHUB_REF_TYPE == tag && $GITHUB_REF_NAME != "v$version" ]]; then
+            echo "::error::Release tag must match the configured version v$version"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Compile
         run: cmake --build build --parallel 2
@@ -75,6 +96,7 @@ jobs:
             build/klipper-linux-x86_64-corresponding-source.tar.gz
 
       - name: Upload native corresponding source
+        id: source
         uses: actions/upload-artifact@v7
         with:
           path: build/klipper-linux-x86_64-corresponding-source.tar.gz
@@ -83,6 +105,7 @@ jobs:
           retention-days: 14
 
       - name: Upload application
+        id: binary
         uses: actions/upload-artifact@v7
         with:
           path: build/klipper-linux-x86_64.tar.gz
@@ -91,6 +114,9 @@ jobs:
           retention-days: 14
 
   appimage:
+    outputs:
+      binary: ${{ steps.binary.outputs.artifact-id }}
+      source: ${{ steps.source.outputs.artifact-id }}
     name: Linux AppImage (x86_64)
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -140,6 +166,7 @@ jobs:
           sha256sum -- *-corresponding-source.tar.xz > corresponding-source.sha256
 
       - name: Upload corresponding source
+        id: source
         uses: actions/upload-artifact@v7
         with:
           name: klipper-appimage-source-${{ github.run_number }}.${{ github.run_attempt }}
@@ -151,6 +178,7 @@ jobs:
           retention-days: 7
 
       - name: Upload AppImage, inventory and checksums
+        id: binary
         uses: actions/upload-artifact@v7
         with:
           name: klipper-appimage-x86_64-${{ github.run_number }}.${{ github.run_attempt }}
@@ -162,3 +190,52 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
+
+  release:
+    name: Prepare draft release
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [linux, appimage, tests, lint]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Check out release instructions
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Download the four artifacts from the successful jobs
+        uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ needs.linux.outputs.binary }},${{ needs.linux.outputs.source }},${{ needs.appimage.outputs.binary }},${{ needs.appimage.outputs.source }}
+          merge-multiple: true
+          digest-mismatch: error
+          path: build/downloads
+
+      - name: Verify the packages and prepare versioned assets
+        env:
+          VERSION: ${{ needs.linux.outputs.version }}
+        run: bash packaging/prepare-release.sh "$VERSION" build/downloads build/release-assets
+
+      - name: Create a draft for manual review
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          commit=$(gh api "repos/$GITHUB_REPOSITORY/commits/tags/$GITHUB_REF_NAME" --jq .sha)
+          [[ $commit == "$GITHUB_SHA" ]] || { echo "Tag changed during build" >&2; exit 1; }
+          tags=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')
+          if grep -Fxq "$GITHUB_REF_NAME" <<< "$tags"; then
+            echo "A release or draft already exists for $GITHUB_REF_NAME" >&2
+            exit 1
+          fi
+          sed "s/@VERSION@/${GITHUB_REF_NAME#v}/g" packaging/release-notes.md > build/notes.md
+          flags=()
+          if [[ $GITHUB_REF_NAME == *-* ]]; then
+            flags+=(--prerelease)
+          fi
+          gh release create "$GITHUB_REF_NAME" --verify-tag --draft "${flags[@]}" \
+            --title "Klipper ${GITHUB_REF_NAME#v}" --generate-notes \
+            --notes-file build/notes.md build/release-assets/*

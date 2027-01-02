@@ -6,7 +6,7 @@ name: Tests
 on:
   push:
     branches: ['**']
-    tags: ['v*']
+  workflow_call:
   pull_request:
   workflow_dispatch:
 
@@ -14,7 +14,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: tests-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
